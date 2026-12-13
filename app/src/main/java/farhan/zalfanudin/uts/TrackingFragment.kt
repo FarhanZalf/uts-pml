@@ -27,6 +27,7 @@ import farhan.zalfanudin.uts.data.CartDatabaseHelper
 import farhan.zalfanudin.uts.databinding.FragmentTrackBinding
 import farhan.zalfanudin.uts.databinding.ItemOrderBinding
 import farhan.zalfanudin.uts.model.Order
+import farhan.zalfanudin.uts.util.OsmMapHelper
 import farhan.zalfanudin.uts.util.QRCodeUtil
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -49,8 +50,8 @@ class TrackingFragment : Fragment() {
     private var firestoreListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var pollingJob: kotlinx.coroutines.Job? = null
 
-    // Poin UTS #20: Kamera, #26: Gallery & #33: Supabase Storage
-    private var cameraPhotoUri: Uri? = null
+    // Poin UAS #12: CameraX (Foto Bukti Bayar & Real-time QR Scanner), #26: Gallery & #33: Supabase Storage
+    private var pendingCameraMode: String = CameraXActivity.MODE_PROOF_CAPTURE
 
     private val pickPaymentProofLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -63,14 +64,24 @@ class TrackingFragment : Fragment() {
         }
     }
 
-    private val takeCameraProofLauncher = registerForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { success: Boolean ->
-        if (success && cameraPhotoUri != null) {
+    private val cameraXLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+
+        val capturedUriStr = data.getStringExtra(CameraXActivity.EXTRA_CAPTURED_URI)
+        if (!capturedUriStr.isNullOrEmpty()) {
             val order = currentDisplayedOrder
             if (order != null) {
-                uploadProofToSupabase(cameraPhotoUri!!, order)
+                uploadProofToSupabase(Uri.parse(capturedUriStr), order)
             }
+            return@registerForActivityResult
+        }
+
+        val scannedQr = data.getStringExtra(CameraXActivity.EXTRA_QR_RESULT)?.trim()
+        if (!scannedQr.isNullOrEmpty()) {
+            handleScannedQrOrder(scannedQr)
         }
     }
 
@@ -78,11 +89,11 @@ class TrackingFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (isGranted) {
-            launchCamera()
+            launchCameraX(pendingCameraMode)
         } else {
             Toast.makeText(
                 requireContext(),
-                "Izin kamera diperlukan untuk memotret bukti pembayaran.",
+                "Izin kamera diperlukan untuk menjalankan CameraX.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -130,6 +141,11 @@ class TrackingFragment : Fragment() {
             }
         }
 
+        // Tombol Scan QR Real-time via CameraX (Poin UAS #12)
+        binding.btnScanQrSearch.setOnClickListener {
+            openCameraXWithPermission(CameraXActivity.MODE_QR_SCAN)
+        }
+
         // Pencarian & Cek Pesanan Langsung Hanya Menggunakan Kunci AES 16-Char
         binding.btnSearchWithKey.setOnClickListener {
             val key = binding.etSearchAesKey.text.toString().trim()
@@ -142,65 +158,81 @@ class TrackingFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            // 1. Coba cari di database lokal SQLite terlebih dahulu
-            val localOrder = cartDbHelper.getOrderByAesKey(key)
-            if (localOrder != null) {
-                displayOrderDetail(localOrder)
-                binding.tvOrderAesKeyDisplay.text = key
-                performAesKeyVerification(localOrder, key)
-                Toast.makeText(requireContext(), "Pesanan ditemukan via Kunci AES (Lokal)", Toast.LENGTH_SHORT).show()
-            } else {
-                // 2. Jika tidak ada di lokal, cari ke server via API: GET /api/orders/by-key/{key}
-                Toast.makeText(requireContext(), "Mencari pesanan di server via Kunci AES...", Toast.LENGTH_SHORT).show()
-                farhan.zalfanudin.uts.network.ApiService.trackOrderByAesKey(
-                    requireContext(),
-                    key,
-                    onSuccess = { serverOrder ->
-                        cartDbHelper.saveOrder(serverOrder)
-                        displayOrderDetail(serverOrder)
-                        binding.tvOrderAesKeyDisplay.text = key
-                        performAesKeyVerification(serverOrder, key)
-                        Toast.makeText(requireContext(), "Pesanan ditemukan dari server!", Toast.LENGTH_SHORT).show()
-                    },
-                    onError = { err ->
-                        Toast.makeText(requireContext(), "Pesanan dengan Kunci AES ini tidak ditemukan: $err", Toast.LENGTH_LONG).show()
-                    }
-                )
+            // 1. Coba cari di database lokal SQLite secara asinkron via Coroutine (Dispatchers.IO)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val localOrder = cartDbHelper.getOrderByAesKeyAsync(key)
+                if (_binding == null || !isAdded) return@launch
+
+                if (localOrder != null) {
+                    displayOrderDetail(localOrder)
+                    binding.tvOrderAesKeyDisplay.text = key
+                    performAesKeyVerification(localOrder, key)
+                    Toast.makeText(requireContext(), "Pesanan ditemukan via Kunci AES (Lokal)", Toast.LENGTH_SHORT).show()
+                } else {
+                    // 2. Jika tidak ada di lokal, cari ke server via API: GET /api/orders/by-key/{key}
+                    Toast.makeText(requireContext(), "Mencari pesanan di server via Kunci AES...", Toast.LENGTH_SHORT).show()
+                    farhan.zalfanudin.uts.network.ApiService.trackOrderByAesKey(
+                        requireContext(),
+                        key,
+                        onSuccess = { serverOrder ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                cartDbHelper.saveOrderAsync(serverOrder)
+                                if (_binding != null && isAdded) {
+                                    displayOrderDetail(serverOrder)
+                                    binding.tvOrderAesKeyDisplay.text = key
+                                    performAesKeyVerification(serverOrder, key)
+                                    Toast.makeText(requireContext(), "Pesanan ditemukan dari server!", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        onError = { err ->
+                            if (_binding != null && isAdded) {
+                                Toast.makeText(requireContext(), "Pesanan dengan Kunci AES ini tidak ditemukan: $err", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                }
             }
         }
     }
 
     private fun loadData() {
-        val orders = cartDbHelper.getAllOrders()
-        populateOrderHistoryList(orders)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val orders = cartDbHelper.getAllOrdersAsync()
+            if (_binding == null || !isAdded) return@launch
 
-        // Jika ada argumen orderCode dari notifikasi, utamakan pesanan tersebut
-        val targetCode = arguments?.getString(ARG_ORDER_CODE)
-        if (!targetCode.isNullOrEmpty()) {
-            val targeted = cartDbHelper.getOrderByCode(targetCode)
-            if (targeted != null) {
-                displayOrderDetail(targeted)
-                return
+            populateOrderHistoryList(orders)
+
+            // Jika ada argumen orderCode dari notifikasi, utamakan pesanan tersebut
+            val targetCode = arguments?.getString(ARG_ORDER_CODE)
+            if (!targetCode.isNullOrEmpty()) {
+                val targeted = cartDbHelper.getOrderByCodeAsync(targetCode)
+                if (_binding == null || !isAdded) return@launch
+                if (targeted != null) {
+                    displayOrderDetail(targeted)
+                    return@launch
+                }
             }
-        }
 
-        if (orders.isEmpty()) {
-            binding.cardTrackingDetail.visibility = View.GONE
-            binding.panelDemoTesting.visibility = View.GONE
-            binding.layoutHistoryEmpty.visibility = View.VISIBLE
-        } else {
-            binding.layoutHistoryEmpty.visibility = View.GONE
-            binding.panelDemoTesting.visibility = View.VISIBLE
-
-            // Otomatis menampilkan pesanan paling baru jika belum ada yang dipilih
-            if (currentDisplayedOrder == null) {
-                displayOrderDetail(orders.first())
+            if (orders.isEmpty()) {
+                binding.cardTrackingDetail.visibility = View.GONE
+                binding.panelDemoTesting.visibility = View.GONE
+                binding.layoutHistoryEmpty.visibility = View.VISIBLE
             } else {
-                val refreshed = cartDbHelper.getOrderByCode(currentDisplayedOrder!!.orderCode)
-                if (refreshed != null) {
-                    displayOrderDetail(refreshed)
-                } else {
+                binding.layoutHistoryEmpty.visibility = View.GONE
+                binding.panelDemoTesting.visibility = View.VISIBLE
+
+                // Otomatis menampilkan pesanan paling baru jika belum ada yang dipilih
+                if (currentDisplayedOrder == null) {
                     displayOrderDetail(orders.first())
+                } else {
+                    val refreshed = cartDbHelper.getOrderByCodeAsync(currentDisplayedOrder!!.orderCode)
+                    if (_binding == null || !isAdded) return@launch
+                    if (refreshed != null) {
+                        displayOrderDetail(refreshed)
+                    } else {
+                        displayOrderDetail(orders.first())
+                    }
                 }
             }
         }
@@ -501,52 +533,84 @@ class TrackingFragment : Fragment() {
         }
     }
 
-    // Dialog Pemilihan Sumber: Kamera HP (Poin #20) atau Galeri (Poin #26)
+    // Dialog Pemilihan Sumber: CameraX (Poin UAS #12) atau Galeri (Poin #26)
     private fun showUploadProofSourceDialog(order: Order) {
         val options = arrayOf(
-            "📸 Ambil Foto Struk (Kamera HP)",
+            "📸 Ambil Foto Struk (CameraX)",
             "🖼️ Pilih dari Galeri HP (Screenshot / File)"
         )
         AlertDialog.Builder(requireContext())
             .setTitle("Pilih Sumber Bukti Pembayaran")
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> {
-                        // Kamera Langsung (Poin UTS #20)
-                        if (ContextCompat.checkSelfPermission(
-                                requireContext(),
-                                Manifest.permission.CAMERA
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            launchCamera()
-                        } else {
-                            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        }
-                    }
-                    1 -> {
-                        // Galeri HP (Poin UTS #26)
-                        pickPaymentProofLauncher.launch("image/*")
-                    }
+                    0 -> openCameraXWithPermission(CameraXActivity.MODE_PROOF_CAPTURE)
+                    1 -> pickPaymentProofLauncher.launch("image/*")
                 }
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
-    // Meluncurkan Kamera HP dengan FileProvider (Poin UTS #20)
-    private fun launchCamera() {
+    private fun openCameraXWithPermission(mode: String) {
+        pendingCameraMode = mode
+        if (ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            launchCameraX(mode)
+        } else {
+            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // Meluncurkan CameraXActivity (Poin UAS #12: CameraX 7%)
+    private fun launchCameraX(mode: String) {
         try {
-            val context = requireContext()
-            val photoFile = File(context.cacheDir, "bukti_transfer_camera_${System.currentTimeMillis()}.jpg")
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                photoFile
-            )
-            cameraPhotoUri = uri
-            takeCameraProofLauncher.launch(uri)
+            val intent = Intent(requireContext(), CameraXActivity::class.java).apply {
+                putExtra(CameraXActivity.EXTRA_MODE, mode)
+            }
+            cameraXLauncher.launch(intent)
         } catch (e: Exception) {
-            Toast.makeText(requireContext(), "Gagal membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Gagal membuka CameraX: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleScannedQrOrder(qrValue: String) {
+        if (qrValue.length == 16) {
+            binding.etSearchAesKey.setText(qrValue)
+            binding.btnSearchWithKey.performClick()
+            return
+        }
+
+        // QR Code tiket kasir berisi kode pesanan (mis. ORD-2026...)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val localOrder = cartDbHelper.getOrderByCodeAsync(qrValue)
+            if (_binding == null || !isAdded) return@launch
+
+            if (localOrder != null) {
+                displayOrderDetail(localOrder)
+                Toast.makeText(requireContext(), "Pesanan $qrValue ditemukan via Scan QR!", Toast.LENGTH_SHORT).show()
+            } else {
+                farhan.zalfanudin.uts.network.ApiService.trackOrder(
+                    context = requireContext(),
+                    orderCode = qrValue,
+                    onSuccess = { serverOrder ->
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            cartDbHelper.saveOrderAsync(serverOrder)
+                            if (_binding != null && isAdded) {
+                                displayOrderDetail(serverOrder)
+                                Toast.makeText(requireContext(), "Pesanan $qrValue dimuat dari server!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onError = {
+                        if (_binding != null && isAdded) {
+                            Toast.makeText(requireContext(), "QR terbaca: $qrValue (tidak ditemukan di server)", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -572,8 +636,19 @@ class TrackingFragment : Fragment() {
                 binding.ivProofThumbnail.setImageBitmap(bitmap)
                 binding.tvProofStatus.text = "✅ Bukti Tersimpan di Supabase:\n$publicUrl"
 
-                // Update status pembayaran lokal di SQLite
-                cartDbHelper.updateOrderPaymentStatus(order.orderCode, "paid")
+                // Update status pembayaran lokal di SQLite secara asinkron via Coroutine
+                viewLifecycleOwner.lifecycleScope.launch {
+                    cartDbHelper.updateOrderPaymentStatusAsync(order.orderCode, "paid")
+                    val refreshed = cartDbHelper.getOrderByCodeAsync(order.orderCode)
+                    val allOrders = cartDbHelper.getAllOrdersAsync()
+                    if (_binding != null && isAdded) {
+                        if (refreshed != null) {
+                            currentDisplayedOrder = refreshed
+                            updatePaymentViews(refreshed)
+                        }
+                        populateOrderHistoryList(allOrders)
+                    }
+                }
 
                 // Sinkronkan URL bukti pembayaran & status ke Cloud Firestore
                 try {
@@ -591,13 +666,6 @@ class TrackingFragment : Fragment() {
                 } catch (_: Exception) {}
 
                 Toast.makeText(requireContext(), "Bukti transfer berhasil diunggah ke Supabase Storage!", Toast.LENGTH_LONG).show()
-
-                val refreshed = cartDbHelper.getOrderByCode(order.orderCode)
-                if (refreshed != null) {
-                    currentDisplayedOrder = refreshed
-                    updatePaymentViews(refreshed)
-                    populateOrderHistoryList(cartDbHelper.getAllOrders())
-                }
             },
             onError = { errorMsg, fallbackBitmap ->
                 if (_binding == null || !isAdded) return@uploadPaymentProof
@@ -611,16 +679,20 @@ class TrackingFragment : Fragment() {
                     binding.ivProofThumbnail.setImageBitmap(fallbackBitmap)
                     binding.tvProofStatus.text = "✅ Bukti Tersimpan di Perangkat (Lokal):\n$errorMsg"
 
-                    // Tetap perbarui status pembayaran lokal di SQLite
-                    cartDbHelper.updateOrderPaymentStatus(order.orderCode, "paid")
-
-                    val refreshed = cartDbHelper.getOrderByCode(order.orderCode)
-                    if (refreshed != null) {
-                        currentDisplayedOrder = refreshed
-                        updatePaymentViews(refreshed)
-                        populateOrderHistoryList(cartDbHelper.getAllOrders())
+                    // Tetap perbarui status pembayaran lokal di SQLite via Coroutine
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        cartDbHelper.updateOrderPaymentStatusAsync(order.orderCode, "paid")
+                        val refreshed = cartDbHelper.getOrderByCodeAsync(order.orderCode)
+                        val allOrders = cartDbHelper.getAllOrdersAsync()
+                        if (_binding != null && isAdded) {
+                            if (refreshed != null) {
+                                currentDisplayedOrder = refreshed
+                                updatePaymentViews(refreshed)
+                            }
+                            populateOrderHistoryList(allOrders)
+                            Toast.makeText(requireContext(), "Struk foto tersimpan di perangkat!", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    Toast.makeText(requireContext(), "Struk foto tersimpan di perangkat!", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(requireContext(), errorMsg, Toast.LENGTH_LONG).show()
                 }
@@ -657,13 +729,16 @@ class TrackingFragment : Fragment() {
                             return@addSnapshotListener
                         }
 
-                        cartDbHelper.updateOrderStatusAndPayment(orderCode, newStatus, newPaymentStatus)
-                        val refreshed = cartDbHelper.getOrderByCode(orderCode)
-                        if (refreshed != null) {
-                            currentDisplayedOrder = refreshed
-                            updateStatusViews(refreshed)
-                            updatePaymentViews(refreshed)
-                            populateOrderHistoryList(cartDbHelper.getAllOrders())
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            cartDbHelper.updateOrderStatusAndPaymentAsync(orderCode, newStatus, newPaymentStatus)
+                            val refreshed = cartDbHelper.getOrderByCodeAsync(orderCode)
+                            val allOrders = cartDbHelper.getAllOrdersAsync()
+                            if (_binding != null && isAdded && refreshed != null) {
+                                currentDisplayedOrder = refreshed
+                                updateStatusViews(refreshed)
+                                updatePaymentViews(refreshed)
+                                populateOrderHistoryList(allOrders)
+                            }
                         }
                     }
                 } else {
@@ -712,11 +787,16 @@ class TrackingFragment : Fragment() {
                             method = "qris",
                             onSuccess = { syncedOrder ->
                                 if (_binding != null && isAdded) {
-                                    cartDbHelper.updateOrderPaymentStatus(syncedOrder.orderCode, syncedOrder.paymentStatus)
-                                    val refreshed = cartDbHelper.getOrderByCode(syncedOrder.orderCode) ?: syncedOrder
-                                    currentDisplayedOrder = refreshed
-                                    updatePaymentViews(refreshed)
-                                    populateOrderHistoryList(cartDbHelper.getAllOrders())
+                                    viewLifecycleOwner.lifecycleScope.launch {
+                                        cartDbHelper.updateOrderPaymentStatusAsync(syncedOrder.orderCode, syncedOrder.paymentStatus)
+                                        val refreshed = cartDbHelper.getOrderByCodeAsync(syncedOrder.orderCode) ?: syncedOrder
+                                        val allOrders = cartDbHelper.getAllOrdersAsync()
+                                        if (_binding != null && isAdded) {
+                                            currentDisplayedOrder = refreshed
+                                            updatePaymentViews(refreshed)
+                                            populateOrderHistoryList(allOrders)
+                                        }
+                                    }
                                 }
                             },
                             onError = { /* Biarkan tetap tersimpan di lokal */ }
@@ -728,12 +808,22 @@ class TrackingFragment : Fragment() {
                     val paymentChanged = currentPay != newPay
 
                     if (statusChanged || paymentChanged) {
-                        cartDbHelper.updateOrderStatusAndPayment(serverOrder.orderCode, serverOrder.status, serverOrder.paymentStatus)
-                        val refreshed = cartDbHelper.getOrderByCode(serverOrder.orderCode) ?: serverOrder
-                        currentDisplayedOrder = refreshed
-                        updateStatusViews(refreshed)
-                        updatePaymentViews(refreshed)
-                        populateOrderHistoryList(cartDbHelper.getAllOrders())
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            cartDbHelper.updateOrderStatusAndPaymentAsync(serverOrder.orderCode, serverOrder.status, serverOrder.paymentStatus)
+                            val refreshed = cartDbHelper.getOrderByCodeAsync(serverOrder.orderCode) ?: serverOrder
+                            val allOrders = cartDbHelper.getAllOrdersAsync()
+                            if (_binding != null && isAdded) {
+                                currentDisplayedOrder = refreshed
+                                updateStatusViews(refreshed)
+                                updatePaymentViews(refreshed)
+                                populateOrderHistoryList(allOrders)
+                                Toast.makeText(
+                                    requireContext(),
+                                    "Status diperbarui oleh Web Admin: ${serverOrder.status.uppercase(Locale.getDefault())}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
 
                         // Sinkronkan update status ini ke Firestore agar konsisten
                         try {
@@ -747,12 +837,6 @@ class TrackingFragment : Fragment() {
                                     )
                                 )
                         } catch (_: Exception) {}
-
-                        Toast.makeText(
-                            requireContext(),
-                            "Status diperbarui oleh Web Admin: ${serverOrder.status.uppercase(Locale.getDefault())}",
-                            Toast.LENGTH_SHORT
-                        ).show()
                     }
                 }
             },
@@ -878,19 +962,23 @@ class TrackingFragment : Fragment() {
             else -> "pending"
         }
 
-        cartDbHelper.updateOrderStatus(order.orderCode, nextStatus)
+        viewLifecycleOwner.lifecycleScope.launch {
+            cartDbHelper.updateOrderStatusAsync(order.orderCode, nextStatus)
+            val updatedOrder = cartDbHelper.getOrderByCodeAsync(order.orderCode)
+            val allOrders = cartDbHelper.getAllOrdersAsync()
+            if (_binding != null && isAdded) {
+                Toast.makeText(requireContext(), "Status diubah ke: $nextStatus (Simulasi Dosen)", Toast.LENGTH_SHORT).show()
+                if (updatedOrder != null) {
+                    displayOrderDetail(updatedOrder)
+                    populateOrderHistoryList(allOrders)
+                }
+            }
+        }
         try {
             com.google.firebase.firestore.FirebaseFirestore.getInstance()
                 .collection("order_status").document(order.orderCode)
                 .update("status", nextStatus)
         } catch (_: Exception) {}
-        Toast.makeText(requireContext(), "Status diubah ke: $nextStatus (Simulasi Dosen)", Toast.LENGTH_SHORT).show()
-
-        val updatedOrder = cartDbHelper.getOrderByCode(order.orderCode)
-        if (updatedOrder != null) {
-            displayOrderDetail(updatedOrder)
-            populateOrderHistoryList(cartDbHelper.getAllOrders())
-        }
     }
 
     private fun openWhatsAppChat(order: Order) {
@@ -917,19 +1005,23 @@ class TrackingFragment : Fragment() {
             .setMessage("Apakah Anda yakin ingin membatalkan pesanan ${order.orderCode}?\n\nPembatalan hanya dapat dilakukan saat toko belum mulai memanggang roti.")
             .setIcon(R.drawable.ic_delete)
             .setPositiveButton("Ya, Batalkan Pesanan") { _, _ ->
-                cartDbHelper.updateOrderStatus(order.orderCode, "dibatalkan")
+                viewLifecycleOwner.lifecycleScope.launch {
+                    cartDbHelper.updateOrderStatusAsync(order.orderCode, "dibatalkan")
+                    val refreshed = cartDbHelper.getOrderByCodeAsync(order.orderCode)
+                    val allOrders = cartDbHelper.getAllOrdersAsync()
+                    if (_binding != null && isAdded) {
+                        Toast.makeText(requireContext(), "Pesanan ${order.orderCode} berhasil dibatalkan", Toast.LENGTH_SHORT).show()
+                        if (refreshed != null) {
+                            displayOrderDetail(refreshed)
+                        }
+                        populateOrderHistoryList(allOrders)
+                    }
+                }
                 try {
                     com.google.firebase.firestore.FirebaseFirestore.getInstance()
                         .collection("order_status").document(order.orderCode)
                         .update("status", "dibatalkan")
                 } catch (_: Exception) {}
-                Toast.makeText(requireContext(), "Pesanan ${order.orderCode} berhasil dibatalkan", Toast.LENGTH_SHORT).show()
-
-                val refreshed = cartDbHelper.getOrderByCode(order.orderCode)
-                if (refreshed != null) {
-                    displayOrderDetail(refreshed)
-                }
-                populateOrderHistoryList(cartDbHelper.getAllOrders())
             }
             .setNegativeButton("Kembali", null)
             .show()
@@ -1123,13 +1215,18 @@ class TrackingFragment : Fragment() {
             btnMarkPaid.isEnabled = false
             btnMarkPaid.text = "Mengirim Pembayaran ke Web..."
 
-            // 1. Simpan ke SQLite lokal agar UI instan menampilkan status LUNAS
-            cartDbHelper.updateOrderPaymentStatus(order.orderCode, "paid")
-            val refreshed = cartDbHelper.getOrderByCode(order.orderCode)
-            if (refreshed != null) {
-                currentDisplayedOrder = refreshed
-                updatePaymentViews(refreshed)
-                populateOrderHistoryList(cartDbHelper.getAllOrders())
+            // 1. Simpan ke SQLite lokal agar UI instan menampilkan status LUNAS (via Coroutine)
+            viewLifecycleOwner.lifecycleScope.launch {
+                cartDbHelper.updateOrderPaymentStatusAsync(order.orderCode, "paid")
+                val refreshed = cartDbHelper.getOrderByCodeAsync(order.orderCode)
+                val allOrders = cartDbHelper.getAllOrdersAsync()
+                if (_binding != null && isAdded) {
+                    if (refreshed != null) {
+                        currentDisplayedOrder = refreshed
+                        updatePaymentViews(refreshed)
+                    }
+                    populateOrderHistoryList(allOrders)
+                }
             }
 
             // 2. Kirim ke REST API Backend Laravel ERP agar tercatat di Web Admin & Database MySQL
@@ -1140,18 +1237,25 @@ class TrackingFragment : Fragment() {
                 method = paymentMethod,
                 onSuccess = { serverOrder ->
                     if (_binding != null && isAdded) {
-                        cartDbHelper.updateOrderPaymentStatus(serverOrder.orderCode, serverOrder.paymentStatus)
-                        val updated = cartDbHelper.getOrderByCode(serverOrder.orderCode) ?: serverOrder
-                        currentDisplayedOrder = updated
-                        updatePaymentViews(updated)
-                        populateOrderHistoryList(cartDbHelper.getAllOrders())
-                        Toast.makeText(
-                            requireContext(),
-                            "Pembayaran berhasil dicatat & disinkronkan ke Web Admin!",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            cartDbHelper.updateOrderPaymentStatusAsync(serverOrder.orderCode, serverOrder.paymentStatus)
+                            val updated = cartDbHelper.getOrderByCodeAsync(serverOrder.orderCode) ?: serverOrder
+                            val allOrders = cartDbHelper.getAllOrdersAsync()
+                            if (_binding != null && isAdded) {
+                                currentDisplayedOrder = updated
+                                updatePaymentViews(updated)
+                                populateOrderHistoryList(allOrders)
+                                Toast.makeText(
+                                    requireContext(),
+                                    "Pembayaran berhasil dicatat & disinkronkan ke Web Admin!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            dialog.dismiss()
+                        }
+                    } else {
+                        dialog.dismiss()
                     }
-                    dialog.dismiss()
                 },
                 onError = { err ->
                     if (_binding != null && isAdded) {
@@ -1191,9 +1295,12 @@ class TrackingFragment : Fragment() {
         osmMapView.setTileSource(TileSourceFactory.MAPNIK)
         osmMapView.setMultiTouchControls(true)
 
-        val bakeryPoint = GeoPoint(-7.8014, 112.0069)
-        osmMapView.controller.setZoom(17.0)
+        val bakeryPoint = OsmMapHelper.BAKERY_LOCATION
+        osmMapView.controller.setZoom(14.5)
         osmMapView.controller.setCenter(bakeryPoint)
+
+        // Polygon Zona Pengantaran Kota Kediri (Poin UAS #8)
+        osmMapView.overlays.add(OsmMapHelper.createDeliveryZonePolygon(osmMapView))
 
         val marker = Marker(osmMapView).apply {
             position = bakeryPoint
@@ -1239,8 +1346,11 @@ class TrackingFragment : Fragment() {
         osmMapView.setTileSource(TileSourceFactory.MAPNIK)
         osmMapView.setMultiTouchControls(true)
 
-        val bakeryPoint = GeoPoint(-7.8014, 112.0069)
+        val bakeryPoint = OsmMapHelper.BAKERY_LOCATION
         val customerPoint = getDestinationGeoPoint(order.address)
+
+        // Polygon Zona Pengantaran Kota Kediri (Poin UAS #8)
+        osmMapView.overlays.add(OsmMapHelper.createDeliveryZonePolygon(osmMapView))
 
         // Marker 1: Outlet Toko
         val bakeryMarker = Marker(osmMapView).apply {
@@ -1260,12 +1370,11 @@ class TrackingFragment : Fragment() {
         }
         osmMapView.overlays.add(customerMarker)
 
-        // Rute Garis Polyline menghubungkan Toko dan Rumah Pelanggan
+        // Rute Garis Polyline menghubungkan Toko dan Rumah Pelanggan (diperbarui ke OSRM road route via Coroutine)
         val routeLine = Polyline(osmMapView).apply {
             outlinePaint.color = ContextCompat.getColor(requireContext(), R.color.primary_dark)
             outlinePaint.strokeWidth = 12f
             addPoint(bakeryPoint)
-            // Waypoint belokan perantara agar jalur menyerupai rute jalan raya
             val midPoint = GeoPoint((bakeryPoint.latitude + customerPoint.latitude) / 2, customerPoint.longitude)
             addPoint(midPoint)
             addPoint(customerPoint)
@@ -1282,6 +1391,20 @@ class TrackingFragment : Fragment() {
         val dialog = AlertDialog.Builder(requireContext())
             .setView(dialogView)
             .create()
+
+        // Ambil rute jalan raya nyata via OSRM di background thread (Coroutine Dispatchers.IO)
+        tvSelectedAddressDesc.text = "Menghitung rute jalan raya OSRM menuju: ${order.address}..."
+        viewLifecycleOwner.lifecycleScope.launch {
+            val route = OsmMapHelper.fetchRoadRouteAsync(bakeryPoint, customerPoint)
+            if (dialog.isShowing) {
+                OsmMapHelper.applyRouteToPolyline(routeLine, route.points)
+                osmMapView.invalidate()
+                val routeSource = if (route.isRoadRoute) "Rute Jalan OSRM" else "Estimasi Jalur"
+                val zoneLabel = if (OsmMapHelper.isInsideDeliveryZone(customerPoint)) "Dalam Zona 5 km" else "Luar Zona 5 km"
+                tvSelectedAddressDesc.text =
+                    "$routeSource • ${String.format(Locale.US, "%.1f", route.distanceKm)} km (~${route.durationMinutes} mnt) • $zoneLabel\nTujuan: ${order.address}"
+            }
+        }
 
         btnMapClose.setOnClickListener {
             osmMapView.onDetach()

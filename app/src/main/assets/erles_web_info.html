@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Erles Bakery — Portal Web Resmi</title>
+  <style>
+    :root {
+      --caramel: #C87D38;
+      --dark: #B45309;
+      --cream: #FEF3C7;
+      --bg: #FDFBF7;
+      --text: #291E18;
+      --muted: #786053;
+      --border: #EFE8E1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 32px; }
+    .hero {
+      background: linear-gradient(135deg, #B45309, #C87D38);
+      color: #fff;
+      padding: 24px 18px;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.2);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .hero h1 { font-size: 22px; margin-bottom: 6px; }
+    .hero p { font-size: 13px; opacity: 0.92; }
+    .container { padding: 16px; }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(41, 30, 24, 0.04);
+    }
+    .card h2 { font-size: 16px; color: var(--dark); margin-bottom: 8px; }
+    .card p, .card li { font-size: 13px; color: var(--muted); }
+    .card ul { padding-left: 18px; }
+    .card li { margin-bottom: 6px; }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .chip {
+      border: 1px solid var(--caramel);
+      background: #fff;
+      color: var(--dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--dark); color: #fff; }
+    .promo-box {
+      background: var(--cream);
+      border-left: 4px solid var(--dark);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text);
+      margin-top: 8px;
+    }
+    .faq-btn {
+      width: 100%;
+      text-align: left;
+      background: #FAF5F0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .faq-ans { display: none; padding: 8px 12px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <span class="badge">WEB PORTAL TERINTEGRASI • KEDIRI</span>
+    <h1>Erles Bakery Artisan</h1>
+    <p>Roti &amp; kue panggang segar setiap hari dengan bahan premium, kini hadir langsung di dalam aplikasi mobile.</p>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Menu Favorit &amp; Promo Minggu Ini</h2>
+      <div class="filter-row">
+        <button class="chip active" onclick="showHighlight('all', this)">Semua</button>
+        <button class="chip" onclick="showHighlight('pastry', this)">Pastry</button>
+        <button class="chip" onclick="showHighlight('cake', this)">Cake &amp; Tart</button>
+        <button class="chip" onclick="showHighlight('roti', this)">Roti Manis</button>
+      </div>
+      <div id="highlightBox" class="promo-box">
+        🥐 <strong>Best Seller:</strong> Croissant Butter Prancis, Red Velvet Slice, dan Roti Sobek Coklat Lumer — dipanggang pukul 06.00 &amp; 13.00 WIB!
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Informasi Outlet &amp; Zona Pengantaran</h2>
+      <ul>
+        <li><strong>Alamat Outlet:</strong> Jl. Mayor Bismo No. 27, Kota Kediri</li>
+        <li><strong>Jam Operasional:</strong> Setiap Hari, 07.00 – 21.00 WIB</li>
+        <li><strong>Zona Kurir Resmi:</strong> Radius 5 km area Kota Kediri</li>
+        <li><strong>Pembayaran:</strong> QRIS Instan, Transfer BCA, dan Tunai</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Pertanyaan Umum (FAQ)</h2>
+      <button class="faq-btn" onclick="toggleFaq('faq1')">Bagaimana cara melacak pesanan dengan aman?</button>
+      <div id="faq1" class="faq-ans">Gunakan Kunci AES 16-karakter yang diberikan saat checkout atau tekan tombol Scan QR CameraX di tab Lacak Pesanan.</div>
+
+      <button class="faq-btn" onclick="toggleFaq('faq2')">Apakah bisa memesan kue ulang tahun mendadak?</button>
+      <div id="faq2" class="faq-ans">Ya! Beberapa varian cake siap di hari yang sama. Anda juga bisa konsultasi dulu dengan Erles AI Assistant di menu Katalog.</div>
+    </section>
+  </main>
+
+  <script>
+    const highlights = {
+      all: "🥐 <strong>Best Seller:</strong> Croissant Butter Prancis, Red Velvet Slice, dan Roti Sobek Coklat Lumer — dipanggang pukul 06.00 & 13.00 WIB!",
+      pastry: "🥐 <strong>Kategori Pastry:</strong> Croissant Butter, Pain au Chocolat, dan Danish Blueberry dengan lapisan renyah mentega asli.",
+      cake: "🎂 <strong>Kategori Cake & Tart:</strong> Cocok untuk ulang tahun & hampers! Tersedia opsi Kartu Ucapan AI & Lilin saat checkout.",
+      roti: "🍞 <strong>Kategori Roti Manis:</strong> Roti Sobek Coklat, Roti Sisir Mentega, dan Roti Keju lembut tanpa pengawet."
+    };
+
+    function showHighlight(key, btn) {
+      document.querySelectorAll('.chip').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('highlightBox').innerHTML = highlights[key] || highlights.all;
+    }
+
+    function toggleFaq(id) {
+      const el = document.getElementById(id);
+      el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+    }
+  </script>
+</body>
+</html>
