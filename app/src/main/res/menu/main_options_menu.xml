@@ -26,17 +26,17 @@
 
     <item
         android:id="@+id/action_gemini_ai"
-        android:title="✨ Tanya Asisten AI (Gemini)"
+        android:title="Tanya Asisten AI (Gemini)"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/action_webview"
-        android:title="🌐 Website Resmi Erles Bakery"
+        android:title="Website Resmi Erles Bakery"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/action_aes_pertemuan11"
-        android:title="🛡️ Praktikum 14 - Kriptografi AES"
+        android:title="Praktikum 14 - Kriptografi AES"
         app:showAsAction="never" />
 
     <item

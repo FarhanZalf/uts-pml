@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import farhan.zalfanudin.uts.databinding.ItemProductBinding
 import farhan.zalfanudin.uts.model.Product
+import farhan.zalfanudin.uts.util.ProductImageLoader
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -49,7 +50,15 @@ class ProductAdapter(
         binding.tvProductCategory.text = product.category
         binding.tvProductStock.text = "Stok: ${product.stock}"
         binding.tvProductPrice.text = formatRupiah(product.price)
-        binding.ivProduct.setImageResource(product.imageRes)
+        val imageUrl = product.imageUrl.ifEmpty {
+            ProductImageLoader.resolveCatalogImageUrl(product.name, product.category)
+        }
+        ProductImageLoader.loadInto(
+            imageView = binding.ivProduct,
+            url = imageUrl,
+            fallbackResId = product.imageRes,
+            fallbackPaddingDp = 12
+        )
 
         view.setOnClickListener {
             onProductClick(product)

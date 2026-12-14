@@ -283,9 +283,9 @@ class CheckoutActivity : AppCompatActivity() {
             val addr = reverseGeocodeCoords(point.latitude, point.longitude)
             val distKm = OsmMapHelper.haversineKm(OsmMapHelper.BAKERY_LOCATION, point)
             val zoneBadge = if (OsmMapHelper.isInsideDeliveryZone(point)) {
-                "✓ Dalam Zona Antar (${String.format(Locale.US, "%.1f", distKm)} km)"
+                "Dalam Zona Antar (${String.format(Locale.US, "%.1f", distKm)} km)"
             } else {
-                "⚠ Di Luar Zona 5 km (${String.format(Locale.US, "%.1f", distKm)} km)"
+                "Di Luar Zona 5 km (${String.format(Locale.US, "%.1f", distKm)} km)"
             }
             return "$addr\n$zoneBadge"
         }
@@ -401,7 +401,7 @@ class CheckoutActivity : AppCompatActivity() {
                     existingHint = hint
                 )
                 binding.btnGenerateAiNote.isEnabled = true
-                binding.btnGenerateAiNote.text = "✨ Buat Ucapan AI"
+                binding.btnGenerateAiNote.text = "Buat Ucapan AI"
 
                 result.onSuccess { generatedText ->
                     binding.etOrderNotes.setText("Kartu Ucapan: $generatedText")
@@ -411,7 +411,7 @@ class CheckoutActivity : AppCompatActivity() {
                     binding.etOrderNotes.setText("Kartu Ucapan: $fallbackGreeting")
                     Toast.makeText(
                         this@CheckoutActivity,
-                        "${err.message ?: "Mode offline"} — memakai ucapan template",
+                        "${err.message ?: "Mode offline"}, memakai ucapan template",
                         Toast.LENGTH_LONG
                     ).show()
                 }

@@ -382,7 +382,7 @@ class TrackingFragment : Fragment() {
                 binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
                 binding.tvCryptoVerifyFeedback.setBackgroundColor(android.graphics.Color.parseColor("#FEF3C7"))
                 binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#92400E"))
-                binding.tvCryptoVerifyFeedback.text = "🔒 Mode Ciphertext Aktif: Data di tabel orders MySQL tersimpan dalam bentuk terenkripsi AES."
+                binding.tvCryptoVerifyFeedback.text = "Mode Ciphertext Aktif: Data di tabel orders MySQL tersimpan dalam bentuk terenkripsi AES."
                 renderCiphertextDisplay(order)
             }
         }
@@ -403,7 +403,7 @@ class TrackingFragment : Fragment() {
             binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
             binding.tvCryptoVerifyFeedback.setBackgroundColor(android.graphics.Color.parseColor("#FFEBEE"))
             binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#C62828"))
-            binding.tvCryptoVerifyFeedback.text = "❌ Panjang Kunci Wajib Tepat 16 Karakter (128-bit)! Panjang saat ini: ${keyToTest.length} karakter."
+            binding.tvCryptoVerifyFeedback.text = "Panjang Kunci Wajib Tepat 16 Karakter (128-bit)! Panjang saat ini: ${keyToTest.length} karakter."
             return
         }
 
@@ -416,7 +416,7 @@ class TrackingFragment : Fragment() {
             binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
             binding.tvCryptoVerifyFeedback.setBackgroundColor(android.graphics.Color.parseColor("#E0F2FE"))
             binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#0369A1"))
-            binding.tvCryptoVerifyFeedback.text = "⏳ Memproses verifikasi kriptografi AES-128 via Coroutine..."
+            binding.tvCryptoVerifyFeedback.text = "Memproses verifikasi kriptografi AES-128 via Coroutine..."
 
             // =====================================================================
             // [BACKGROUND WORKER THREAD: withContext(Dispatchers.Default)]
@@ -442,7 +442,7 @@ class TrackingFragment : Fragment() {
                 binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
                 binding.tvCryptoVerifyFeedback.setBackgroundColor(android.graphics.Color.parseColor("#E8F5E9"))
                 binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#2E7D32"))
-                binding.tvCryptoVerifyFeedback.text = "✓ Kunci 16 Karakter Cocok! Data transaksi berhasil didekripsi dengan aman."
+                binding.tvCryptoVerifyFeedback.text = "Kunci 16 Karakter Cocok! Data transaksi berhasil didekripsi dengan aman."
 
                 // Render Plaintext pada TextView di Main Thread
                 binding.tvTrackDetailCustomer.text = "Pemesan: ${order.customerName} (${order.customerPhone})"
@@ -463,7 +463,7 @@ class TrackingFragment : Fragment() {
                 binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
                 binding.tvCryptoVerifyFeedback.setBackgroundColor(android.graphics.Color.parseColor("#FFEBEE"))
                 binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#C62828"))
-                binding.tvCryptoVerifyFeedback.text = "❌ KUNCI SALAH! Kunci AES 16-karakter tidak cocok untuk pesanan ini. Data tetap terkunci dan tidak dapat dibaca."
+                binding.tvCryptoVerifyFeedback.text = "KUNCI SALAH! Kunci AES 16-karakter tidak cocok untuk pesanan ini. Data tetap terkunci dan tidak dapat dibaca."
 
                 renderCiphertextDisplay(order)
             }
@@ -484,7 +484,7 @@ class TrackingFragment : Fragment() {
 
     private fun updatePaymentViews(order: Order) {
         if (order.isPaid) {
-            binding.tvTrackPaymentBadge.text = "LUNAS ✓"
+            binding.tvTrackPaymentBadge.text = "LUNAS"
             binding.tvTrackPaymentBadge.setBackgroundResource(R.drawable.bg_badge_success)
             binding.tvTrackPaymentBadge.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_green))
 
@@ -994,7 +994,7 @@ class TrackingFragment : Fragment() {
             }
 
             if (order.isPaid) {
-                itemBinding.tvItemOrderPaymentStatus.text = "Lunas ✓"
+                itemBinding.tvItemOrderPaymentStatus.text = "Lunas"
                 itemBinding.tvItemOrderPaymentStatus.setBackgroundResource(R.drawable.bg_badge_success)
                 itemBinding.tvItemOrderPaymentStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_green))
             } else {

@@ -7,5 +7,6 @@ data class Product(
     val price: Double,
     val stock: Int,
     val description: String,
-    val imageRes: Int
+    val imageRes: Int,
+    val imageUrl: String = ""
 )

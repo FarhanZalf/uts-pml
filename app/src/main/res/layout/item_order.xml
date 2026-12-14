@@ -125,7 +125,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="end"
-        android:text="Ketuk untuk lacak &amp; lihat QR tiket →"
+        android:text="Ketuk untuk lacak &amp; lihat QR tiket"
         android:textColor="@color/primary_caramel"
         android:textSize="11sp"
         android:textStyle="bold" />

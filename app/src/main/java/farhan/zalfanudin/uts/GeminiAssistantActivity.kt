@@ -60,7 +60,7 @@ class GeminiAssistantActivity : AppCompatActivity() {
         binding.tvGeminiModelStatus.text = if (GeminiService.hasApiKey(this)) {
             "Gemini 3.5 Flash-Lite • Khusus Erles Bakery"
         } else {
-            "API Key belum diatur (klik 🔑 API Key)"
+            "API Key belum diatur (klik API Key)"
         }
     }
 
@@ -119,7 +119,7 @@ class GeminiAssistantActivity : AppCompatActivity() {
             }.onFailure { err ->
                 appendMessageBubble(
                     "Sistem",
-                    "⚠️ ${err.message ?: "Gagal menghubungi Gemini AI."}",
+                    "${err.message ?: "Gagal menghubungi Gemini AI."}",
                     isUser = false
                 )
             }
@@ -184,7 +184,7 @@ class GeminiAssistantActivity : AppCompatActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("🔑 Pengaturan Gemini API Key")
+            .setTitle("Pengaturan Gemini API Key")
             .setMessage("Masukkan API Key dari Google AI Studio (aistudio.google.com) agar Erles AI aktif saat demo.")
             .setView(input)
             .setPositiveButton("Simpan") { _, _ ->

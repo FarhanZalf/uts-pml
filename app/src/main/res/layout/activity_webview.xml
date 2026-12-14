@@ -104,7 +104,8 @@
             android:layout_height="40dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:text="← Mundur"
+            android:text="Mundur"
+            android:textColor="@color/text_primary"
             android:textAllCaps="false"
             android:textSize="12sp"
             app:strokeColor="@color/border_soft" />
@@ -116,7 +117,8 @@
             android:layout_height="40dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:text="Maju →"
+            android:text="Maju"
+            android:textColor="@color/text_primary"
             android:textAllCaps="false"
             android:textSize="12sp"
             app:strokeColor="@color/border_soft" />
@@ -127,7 +129,7 @@
             android:layout_height="40dp"
             android:layout_weight="1"
             android:backgroundTint="@color/primary_dark"
-            android:text="↻ Muat Ulang"
+            android:text="Muat Ulang"
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textSize="12sp" />

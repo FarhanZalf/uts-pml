@@ -47,7 +47,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🔍 Cek Pesanan dengan Kunci AES (16 Karakter)"
+                android:text="Cek Pesanan dengan Kunci AES (16 Karakter)"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -179,7 +179,7 @@
                     android:paddingTop="3dp"
                     android:paddingEnd="8dp"
                     android:paddingBottom="3dp"
-                    android:text="● Realtime"
+                    android:text="Realtime"
                     android:textColor="@color/status_green"
                     android:textSize="11sp"
                     android:textStyle="bold"
@@ -364,7 +364,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="🛡️ Kriptografi AES-128 (Pertemuan 11)"
+                            android:text="Kriptografi AES-128 (Pertemuan 11)"
                             android:textColor="#4A148C"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -430,7 +430,7 @@
                             android:layout_height="42dp"
                             android:layout_marginStart="6dp"
                             android:backgroundTint="#4A148C"
-                            android:text="📋 Salin Kunci"
+                            android:text="Salin Kunci"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -449,7 +449,7 @@
                             android:layout_height="40dp"
                             android:layout_weight="1"
                             android:backgroundTint="#4A148C"
-                            android:text="🔍 Salin ke Pencarian"
+                            android:text="Salin ke Pencarian"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             android:textStyle="bold" />
@@ -461,7 +461,7 @@
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="#00838F"
-                            android:text="🔒 Kunci (Ciphertext)"
+                            android:text="Kunci (Ciphertext)"
                             android:textColor="#FFFFFF"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -474,7 +474,7 @@
                         android:layout_marginTop="6dp"
                         android:background="#E8F5E9"
                         android:padding="6dp"
-                        android:text="✓ Kunci 16 Karakter Cocok! Data transaksi terbaca secara aman."
+                        android:text="Kunci 16 Karakter Cocok! Data transaksi terbaca secara aman."
                         android:textColor="#2E7D32"
                         android:textSize="11sp"
                         android:textStyle="bold"
@@ -544,6 +544,7 @@
                         android:layout_height="44dp"
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_button_primary"
+                        app:backgroundTint="@null"
                         android:drawableStart="@drawable/ic_payment"
                         android:drawablePadding="8dp"
                         android:paddingStart="14dp"
@@ -596,6 +597,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="42dp"
                             android:background="@drawable/bg_button_secondary"
+                            app:backgroundTint="@null"
                             android:text="Unggah Bukti Transfer (Kamera / Galeri)"
                             android:textAllCaps="false"
                             android:textColor="@color/primary_dark"
@@ -760,6 +762,7 @@
                 android:layout_height="44dp"
                 android:layout_marginTop="14dp"
                 android:background="@drawable/bg_button_primary"
+                app:backgroundTint="@null"
                 android:drawableStart="@drawable/ic_whatsapp"
                 android:drawablePadding="8dp"
                 android:paddingStart="16dp"

@@ -409,7 +409,7 @@
                         android:minWidth="0dp"
                         android:paddingStart="10dp"
                         android:paddingEnd="10dp"
-                        android:text="✨ Buat Ucapan AI"
+                        android:text="Buat Ucapan AI"
                         android:textAllCaps="false"
                         android:textColor="@color/primary_dark"
                         android:textSize="11sp"

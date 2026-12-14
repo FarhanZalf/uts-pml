@@ -152,7 +152,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="🤖 Prediksi TensorFlow Lite"
+                android:text="Prediksi TensorFlow Lite"
                 android:textColor="@color/primary_dark"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -166,7 +166,7 @@
                 android:paddingTop="3dp"
                 android:paddingEnd="8dp"
                 android:paddingBottom="3dp"
-                android:text="⏱️ ~15 mnt"
+                android:text="~15 mnt"
                 android:textColor="@color/primary_dark"
                 android:textSize="11sp"
                 android:textStyle="bold" />

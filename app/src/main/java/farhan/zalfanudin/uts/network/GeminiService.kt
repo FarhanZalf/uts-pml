@@ -114,7 +114,7 @@ object GeminiService {
             val apiKey = getApiKey(context)
             if (apiKey.isEmpty()) {
                 return@withContext Result.failure(
-                    IllegalStateException("Gemini API Key belum diatur. Tekan tombol '🔑 API Key' untuk mengisinya.")
+                    IllegalStateException("Gemini API Key belum diatur. Tekan tombol 'API Key' untuk mengisinya.")
                 )
             }
 

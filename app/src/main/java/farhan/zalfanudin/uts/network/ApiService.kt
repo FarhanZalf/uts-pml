@@ -9,7 +9,10 @@ import farhan.zalfanudin.uts.R
 import farhan.zalfanudin.uts.model.CartItem
 import farhan.zalfanudin.uts.model.Category
 import farhan.zalfanudin.uts.model.Order
+
+
 import farhan.zalfanudin.uts.model.Product
+import farhan.zalfanudin.uts.util.ProductImageLoader
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -114,6 +117,13 @@ object ApiService {
                         val price = item.optDouble("harga", item.optDouble("price", 0.0))
                         val stock = item.optInt("stok", item.optInt("stock", 0))
                         val desc = item.optString("deskripsi", item.optString("description", ""))
+                        val rawGambar = item.optString("gambar", item.optString("image_url", ""))
+                        val resolvedImageUrl = ProductImageLoader.resolveCatalogImageUrl(
+                            productName = name,
+                            category = cat,
+                            rawApiGambar = rawGambar,
+                            apiBaseUrl = ApiConfig.getBaseUrl(context)
+                        )
 
                         products.add(
                             Product(
@@ -123,7 +133,10 @@ object ApiService {
                                 price = price,
                                 stock = stock,
                                 description = desc,
-                                imageRes = R.drawable.ic_bakery_item
+
+
+                                imageRes = R.drawable.ic_bakery_item,
+                                imageUrl = resolvedImageUrl
                             )
                         )
                     }

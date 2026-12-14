@@ -198,11 +198,11 @@ class CartFragment : Fragment() {
 
             recommendedTfliteProduct = result.recommendedProduct
             binding.cardTfliteInsight.visibility = View.VISIBLE
-            binding.tvTflitePrepTime.text = "⏱️ Siap ~${result.estimatedMinutes} mnt"
+            binding.tvTflitePrepTime.text = "Siap ~${result.estimatedMinutes} mnt"
             binding.tvTfliteReason.text =
                 "${result.reasonText} (Keyakinan AI: ${result.confidencePercent}%)"
             binding.tvTfliteUpsellTitle.text =
-                "💡 ${result.recommendedProduct.name} • ${formatRupiah(result.recommendedProduct.price)}"
+                "${result.recommendedProduct.name} • ${formatRupiah(result.recommendedProduct.price)}"
         }
     }
 

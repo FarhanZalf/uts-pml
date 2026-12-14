@@ -20,6 +20,7 @@ import farhan.zalfanudin.uts.data.DummyData
 import farhan.zalfanudin.uts.databinding.DialogProductDetailBinding
 import farhan.zalfanudin.uts.databinding.FragmentMenuBinding
 import farhan.zalfanudin.uts.model.Product
+import farhan.zalfanudin.uts.util.ProductImageLoader
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -151,7 +152,15 @@ class MenuFragment : Fragment() {
         dialogBinding.tvDialogStock.text = "Tersedia: ${product.stock} pcs"
         dialogBinding.tvDialogPrice.text = "${formatRupiah(product.price)} / pcs"
         dialogBinding.tvDialogDescription.text = product.description
-        dialogBinding.ivDialogProduct.setImageResource(product.imageRes)
+        val dialogImgUrl = product.imageUrl.ifEmpty {
+            ProductImageLoader.resolveCatalogImageUrl(product.name, product.category)
+        }
+        ProductImageLoader.loadInto(
+            imageView = dialogBinding.ivDialogProduct,
+            url = dialogImgUrl,
+            fallbackResId = product.imageRes,
+            fallbackPaddingDp = 14
+        )
         dialogBinding.tvDialogQuantity.text = selectedQty.toString()
         dialogBinding.tvDialogSubtotal.text = formatRupiah(product.price * selectedQty)
 

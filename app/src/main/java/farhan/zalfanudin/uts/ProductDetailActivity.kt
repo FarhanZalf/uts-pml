@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import farhan.zalfanudin.uts.data.CartDatabaseHelper
 import farhan.zalfanudin.uts.databinding.ActivityProductDetailBinding
 import farhan.zalfanudin.uts.model.Product
+import farhan.zalfanudin.uts.util.ProductImageLoader
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -66,7 +67,16 @@ class ProductDetailActivity : AppCompatActivity() {
         binding.tvDetailStock.text = "Stok: $productStock"
         binding.tvDetailPrice.text = "${formatRupiah(productPrice)} / pcs"
         binding.tvDetailDescription.text = productDescription
-        binding.ivDetailProduct.setImageResource(productImageRes)
+        val imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL).orEmpty().ifEmpty {
+            ProductImageLoader.resolveCatalogImageUrl(productName, productCategory)
+        }
+        ProductImageLoader.loadInto(
+            imageView = binding.ivDetailProduct,
+            url = imageUrl,
+            fallbackResId = productImageRes,
+            fallbackPaddingDp = 36,
+            maxSizePx = 800
+        )
 
         updateSubtotal()
     }
@@ -141,5 +151,6 @@ class ProductDetailActivity : AppCompatActivity() {
         const val EXTRA_STOCK = "extra_stock"
         const val EXTRA_DESCRIPTION = "extra_description"
         const val EXTRA_IMAGE_RES = "extra_image_res"
+        const val EXTRA_IMAGE_URL = "extra_image_url"
     }
 }

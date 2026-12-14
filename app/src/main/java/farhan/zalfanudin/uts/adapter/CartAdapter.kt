@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import farhan.zalfanudin.uts.databinding.ItemCartBinding
 import farhan.zalfanudin.uts.model.CartItem
+import farhan.zalfanudin.uts.util.ProductImageLoader
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -48,7 +49,12 @@ class CartAdapter(
         binding.tvCartPricePerPcs.text = "${formatRupiah(item.price)} / pcs"
         binding.tvCartQuantity.text = item.quantity.toString()
         binding.tvCartSubtotal.text = formatRupiah(item.price * item.quantity)
-        binding.ivCartProduct.setImageResource(item.imageRes)
+        ProductImageLoader.loadInto(
+            imageView = binding.ivCartProduct,
+            url = ProductImageLoader.resolveCatalogImageUrl(item.name, item.category),
+            fallbackResId = item.imageRes,
+            fallbackPaddingDp = 8
+        )
 
         if (item.notes.isNotEmpty()) {
             binding.tvCartNotes.visibility = View.VISIBLE

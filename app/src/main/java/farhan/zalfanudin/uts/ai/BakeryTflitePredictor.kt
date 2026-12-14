@@ -140,7 +140,7 @@ object BakeryTflitePredictor {
                 Triple(
                     "Donat Pelengkap",
                     pick,
-                    "Keranjang didominasi Roti Manis ($rotiQty pcs) — cocok dipadukan dengan ${pick.name}."
+                    "Keranjang didominasi Roti Manis ($rotiQty pcs), cocok dipadukan dengan ${pick.name}."
                 )
             }
             1 -> {
@@ -154,7 +154,7 @@ object BakeryTflitePredictor {
                 Triple(
                     "Roti Manis Favorit",
                     pick,
-                    "Keranjang banyak Donat ($donatQty pcs) — lengkapi dengan ${pick.name}."
+                    "Keranjang banyak Donat ($donatQty pcs), lengkapi dengan ${pick.name}."
                 )
             }
             else -> {
@@ -167,7 +167,7 @@ object BakeryTflitePredictor {
                 Triple(
                     "Paket Hantaran / Loyang",
                     pick,
-                    "Total pesanan cukup besar ($totalQty item) — pas untuk tambah ${pick.name}."
+                    "Total pesanan cukup besar ($totalQty item), pas untuk tambah ${pick.name}."
                 )
             }
         }
