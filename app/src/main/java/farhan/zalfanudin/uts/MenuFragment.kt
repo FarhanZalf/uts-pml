@@ -12,6 +12,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import farhan.zalfanudin.uts.adapter.ProductAdapter
 import farhan.zalfanudin.uts.data.CartDatabaseHelper
@@ -19,6 +20,7 @@ import farhan.zalfanudin.uts.data.DummyData
 import farhan.zalfanudin.uts.databinding.DialogProductDetailBinding
 import farhan.zalfanudin.uts.databinding.FragmentMenuBinding
 import farhan.zalfanudin.uts.model.Product
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -55,6 +57,13 @@ class MenuFragment : Fragment() {
         setupAutoCompleteSearch()
         setupCategorySpinner()
         setupSortPopupMenu()
+
+        binding.btnOpenGeminiAi.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), GeminiAssistantActivity::class.java))
+        }
+        binding.btnOpenWebView.setOnClickListener {
+            startActivity(android.content.Intent(requireContext(), WebViewActivity::class.java))
+        }
 
         // #18 & #19: Mengambil data katalog real-time dari REST API Laravel via Volley
         loadCategoriesFromApi()
@@ -166,16 +175,20 @@ class MenuFragment : Fragment() {
             }
         }
 
-        // Tombol Masukkan Keranjang di dalam Pop-up
+        // Tombol Masukkan Keranjang di dalam Pop-up (Insert SQLite via Coroutine Dispatchers.IO)
         dialogBinding.btnDialogAddToCart.setOnClickListener {
-            cartDbHelper.addToCart(product, selectedQty)
-            (activity as? MainActivity)?.updateCartBadge()
-            Toast.makeText(
-                requireContext(),
-                "${selectedQty}x ${product.name} berhasil dimasukkan ke keranjang!",
-                Toast.LENGTH_SHORT
-            ).show()
-            bottomSheet.dismiss()
+            viewLifecycleOwner.lifecycleScope.launch {
+                cartDbHelper.addToCartAsync(product, selectedQty)
+                if (_binding != null && isAdded) {
+                    (activity as? MainActivity)?.updateCartBadge()
+                    Toast.makeText(
+                        requireContext(),
+                        "${selectedQty}x ${product.name} berhasil dimasukkan ke keranjang!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    bottomSheet.dismiss()
+                }
+            }
         }
 
         bottomSheet.show()

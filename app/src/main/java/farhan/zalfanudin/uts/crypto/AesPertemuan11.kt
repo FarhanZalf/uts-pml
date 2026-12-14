@@ -104,5 +104,49 @@ object AesPertemuan11 {
             // Operasi dekripsi byte array AES diproses di background thread
             decrypt(encryptedText, secretKey)
         }
+
+    /**
+     * Enkripsi AES/CBC/PKCS5PADDING yang aman untuk field database (mendukung karakter ':' atau ';').
+     * Menghasilkan payload berawalan "AES1:" agar kompatibel dengan record plaintext lama.
+     */
+    fun encryptSafe(plainText: String, secretKey: SecretKey?): String {
+        if (plainText.isEmpty() || secretKey == null) return plainText
+        return try {
+            val iv = generateInitVect()
+            val cipher = Cipher.getInstance("AES/CBC/PKCS5PADDING")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey, iv)
+            val encryptedBytes = cipher.doFinal((dummyStr + plainText).toByteArray(Charsets.UTF_8))
+            val combined = iv.iv + encryptedBytes
+            "AES1:" + Base64.encodeToString(combined, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            plainText
+        }
+    }
+
+    /**
+     * Dekripsi AES/CBC/PKCS5PADDING untuk field database yang dienkripsi dengan [encryptSafe].
+     * Otomatis fallback mengembalikan nilai asli apabila data lama belum terenkripsi.
+     */
+    fun decryptSafe(storedValue: String, secretKey: SecretKey?): String {
+        if (!storedValue.startsWith("AES1:") || secretKey == null) return storedValue
+        return try {
+            val rawBase64 = storedValue.removePrefix("AES1:")
+            val decoded = Base64.decode(rawBase64, Base64.NO_WRAP)
+            if (decoded.size <= 16) return storedValue
+            val ivBytes = decoded.copyOfRange(0, 16)
+            val cipherBytes = decoded.copyOfRange(16, decoded.size)
+
+            val cipher = Cipher.getInstance("AES/CBC/PKCS5PADDING")
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, IvParameterSpec(ivBytes))
+            val plainWithDummy = String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+            if (plainWithDummy.startsWith(dummyStr)) {
+                plainWithDummy.removePrefix(dummyStr)
+            } else {
+                storedValue
+            }
+        } catch (_: Exception) {
+            storedValue
+        }
+    }
 }
 

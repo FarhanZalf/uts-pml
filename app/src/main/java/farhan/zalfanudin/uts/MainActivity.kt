@@ -18,10 +18,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.FirebaseAuth
 import farhan.zalfanudin.uts.data.CartDatabaseHelper
 import farhan.zalfanudin.uts.databinding.ActivityMainBinding
 import farhan.zalfanudin.uts.firebase.ErlesFirebaseMessagingService
+import kotlinx.coroutines.launch
 import java.net.URLEncoder
 
 class MainActivity : AppCompatActivity() {
@@ -205,6 +207,14 @@ class MainActivity : AppCompatActivity() {
                 showHelpDialog()
                 return true
             }
+            R.id.action_gemini_ai -> {
+                startActivity(Intent(this, GeminiAssistantActivity::class.java))
+                return true
+            }
+            R.id.action_webview -> {
+                startActivity(Intent(this, WebViewActivity::class.java))
+                return true
+            }
             R.id.action_aes_pertemuan11 -> {
                 val intent = Intent(this, farhan.zalfanudin.uts.crypto.AesPertemuan11Activity::class.java)
                 startActivity(intent)
@@ -367,18 +377,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi memperbarui badge angka notifikasi (1, 2, ...) di ikon Keranjang
+    // Fungsi memperbarui badge angka notifikasi (1, 2, ...) di ikon Keranjang via Coroutine
     fun updateCartBadge() {
-        val totalCount = cartDbHelper.getTotalItemCount()
-        val badge = binding.bottomNav.getOrCreateBadge(R.id.nav_cart)
-        if (totalCount > 0) {
-            badge.isVisible = true
-            badge.number = totalCount
-            badge.backgroundColor = getColor(R.color.primary_dark)
-            badge.badgeTextColor = getColor(R.color.white)
-        } else {
-            badge.isVisible = false
-            badge.clearNumber()
+        lifecycleScope.launch {
+            val totalCount = cartDbHelper.getTotalItemCountAsync()
+            val badge = binding.bottomNav.getOrCreateBadge(R.id.nav_cart)
+            if (totalCount > 0) {
+                badge.isVisible = true
+                badge.number = totalCount
+                badge.backgroundColor = getColor(R.color.primary_dark)
+                badge.badgeTextColor = getColor(R.color.white)
+            } else {
+                badge.isVisible = false
+                badge.clearNumber()
+            }
         }
     }
 

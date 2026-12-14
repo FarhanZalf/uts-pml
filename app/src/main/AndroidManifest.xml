@@ -46,6 +46,15 @@
             android:name=".AuthActivity"
             android:exported="false" />
         <activity
+            android:name=".CameraXActivity"
+            android:exported="false" />
+        <activity
+            android:name=".WebViewActivity"
+            android:exported="false" />
+        <activity
+            android:name=".GeminiAssistantActivity"
+            android:exported="false" />
+        <activity
             android:name=".crypto.AesPertemuan11Activity"
             android:exported="true"
             android:label="PML 14 - Kriptografi AES" />

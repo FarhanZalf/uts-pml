@@ -4,9 +4,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import farhan.zalfanudin.uts.crypto.AesPertemuan11
 import farhan.zalfanudin.uts.model.CartItem
 import farhan.zalfanudin.uts.model.Order
 import farhan.zalfanudin.uts.model.Product
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -196,6 +199,15 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         return rows > 0
     }
 
+    fun updateNotes(cartId: Int, newNotes: String): Boolean {
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put(COLUMN_NOTES, newNotes)
+        }
+        val rows = db.update(TABLE_CART, values, "$COLUMN_ID = ?", arrayOf(cartId.toString()))
+        return rows > 0
+    }
+
     fun deleteItem(cartId: Int): Boolean {
         val db = writableDatabase
         val rows = db.delete(TABLE_CART, "$COLUMN_ID = ?", arrayOf(cartId.toString()))
@@ -232,13 +244,18 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
 
     // --- MANAJEMEN RIWAYAT PESANAN (ORDERS) ---
 
+    private fun resolveOrderSecretKey(aesKey: String) =
+        AesPertemuan11.generateSecretKey(
+            aesKey.trim().takeIf { it.length in AesPertemuan11.panjangKey } ?: "Qwertyui87651234"
+        )
+
     private fun parseOrderFromCursor(cursor: android.database.Cursor): Order {
         val id = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_ORDER_ID))
         val orderCode = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_KODE_PESANAN))
-        val customerName = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CUSTOMER_NAME))
-        val customerPhone = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CUSTOMER_PHONE))
-        val address = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ALAMAT))
-        val notes = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CATATAN)) ?: ""
+        val rawCustomerName = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CUSTOMER_NAME))
+        val rawCustomerPhone = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CUSTOMER_PHONE))
+        val rawAddress = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ALAMAT))
+        val rawNotes = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CATATAN)) ?: ""
         val pickupDate = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_TANGGAL_AMBIL))
         val totalPrice = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL_PRICE))
         val status = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_STATUS))
@@ -251,7 +268,15 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         val payMethod = if (payMethodIdx >= 0 && !cursor.isNull(payMethodIdx)) cursor.getString(payMethodIdx) else "qris"
 
         val aesKeyIdx = cursor.getColumnIndex(COLUMN_AES_KEY)
-        val aesKey = if (aesKeyIdx >= 0 && !cursor.isNull(aesKeyIdx)) cursor.getString(aesKeyIdx) else "Qwertyui87651234"
+        val rawAesKey = if (aesKeyIdx >= 0 && !cursor.isNull(aesKeyIdx)) cursor.getString(aesKeyIdx) else "Qwertyui87651234"
+        val effectiveAesKey = if (rawAesKey.isNullOrEmpty()) "Qwertyui87651234" else rawAesKey
+        val secretKey = resolveOrderSecretKey(effectiveAesKey)
+
+        // Dekripsi AES otomatis saat membaca dari SQLite lokal (Poin UAS #10)
+        val customerName = AesPertemuan11.decryptSafe(rawCustomerName, secretKey)
+        val customerPhone = AesPertemuan11.decryptSafe(rawCustomerPhone, secretKey)
+        val address = AesPertemuan11.decryptSafe(rawAddress, secretKey)
+        val notes = AesPertemuan11.decryptSafe(rawNotes, secretKey)
 
         return Order(
             id = id,
@@ -266,19 +291,23 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             paymentStatus = payStatus,
             paymentMethod = payMethod,
             createdAt = createdAt,
-            aesKey = if (aesKey.isNullOrEmpty()) "Qwertyui87651234" else aesKey
+            aesKey = effectiveAesKey
         )
     }
 
     fun saveOrder(order: Order): Boolean {
         val db = writableDatabase
+        val effectiveAesKey = order.aesKey.ifEmpty { "Qwertyui87651234" }
+        val secretKey = resolveOrderSecretKey(effectiveAesKey)
+
+        // Enkripsi AES pada data penting sebelum disimpan ke SQLite lokal (Poin UAS #10)
         val values = ContentValues().apply {
             put(COLUMN_KODE_PESANAN, order.orderCode)
-            put(COLUMN_AES_KEY, order.aesKey.ifEmpty { "Qwertyui87651234" })
-            put(COLUMN_CUSTOMER_NAME, order.customerName)
-            put(COLUMN_CUSTOMER_PHONE, order.customerPhone)
-            put(COLUMN_ALAMAT, order.address)
-            put(COLUMN_CATATAN, order.notes)
+            put(COLUMN_AES_KEY, effectiveAesKey)
+            put(COLUMN_CUSTOMER_NAME, AesPertemuan11.encryptSafe(order.customerName, secretKey))
+            put(COLUMN_CUSTOMER_PHONE, AesPertemuan11.encryptSafe(order.customerPhone, secretKey))
+            put(COLUMN_ALAMAT, AesPertemuan11.encryptSafe(order.address, secretKey))
+            put(COLUMN_CATATAN, AesPertemuan11.encryptSafe(order.notes, secretKey))
             put(COLUMN_TANGGAL_AMBIL, order.pickupDate)
             put(COLUMN_TOTAL_PRICE, order.totalPrice)
             put(COLUMN_STATUS, order.status)
@@ -286,7 +315,7 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
             put(COLUMN_PAYMENT_METHOD, order.paymentMethod)
             put(COLUMN_CREATED_AT, order.createdAt)
         }
-        val id = db.insert(TABLE_ORDERS, null, values)
+        val id = db.insertWithOnConflict(TABLE_ORDERS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         return id != -1L
     }
 
@@ -373,5 +402,63 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         if (values.size() == 0) return false
         val rows = db.update(TABLE_ORDERS, values, "LOWER($COLUMN_KODE_PESANAN) = LOWER(?)", arrayOf(orderCode.trim()))
         return rows > 0
+    }
+
+    // =========================================================================
+    // THREADS - COROUTINES PADA TRANSAKSI DATABASE SQLITE (Poin UAS #11)
+    // Seluruh operasi INSERT, UPDATE, DELETE, SELECT dijalankan di Dispatchers.IO
+    // =========================================================================
+
+    suspend fun addToCartAsync(product: Product, quantityToAdd: Int = 1): Boolean =
+        withContext(Dispatchers.IO) { addToCart(product, quantityToAdd) }
+
+    suspend fun getAllCartItemsAsync(): List<CartItem> =
+        withContext(Dispatchers.IO) { getAllCartItems() }
+
+    suspend fun updateQuantityAsync(cartId: Int, newQuantity: Int): Boolean =
+        withContext(Dispatchers.IO) { updateQuantity(cartId, newQuantity) }
+
+    suspend fun updateNotesAsync(cartId: Int, newNotes: String): Boolean =
+        withContext(Dispatchers.IO) { updateNotes(cartId, newNotes) }
+
+    suspend fun deleteItemAsync(cartId: Int): Boolean =
+        withContext(Dispatchers.IO) { deleteItem(cartId) }
+
+    suspend fun clearCartAsync(): Boolean =
+        withContext(Dispatchers.IO) { clearCart() }
+
+    suspend fun getTotalPriceAsync(): Double =
+        withContext(Dispatchers.IO) { getTotalPrice() }
+
+    suspend fun getTotalItemCountAsync(): Int =
+        withContext(Dispatchers.IO) { getTotalItemCount() }
+
+    suspend fun saveOrderAsync(order: Order): Boolean =
+        withContext(Dispatchers.IO) { saveOrder(order) }
+
+    suspend fun getAllOrdersAsync(): List<Order> =
+        withContext(Dispatchers.IO) { getAllOrders() }
+
+    suspend fun getLatestOrderAsync(): Order? =
+        withContext(Dispatchers.IO) { getLatestOrder() }
+
+    suspend fun getOrderByCodeAsync(orderCode: String): Order? =
+        withContext(Dispatchers.IO) { getOrderByCode(orderCode) }
+
+    suspend fun getOrderByAesKeyAsync(aesKey: String): Order? =
+        withContext(Dispatchers.IO) { getOrderByAesKey(aesKey) }
+
+    suspend fun updateOrderStatusAsync(orderCode: String, newStatus: String): Boolean =
+        withContext(Dispatchers.IO) { updateOrderStatus(orderCode, newStatus) }
+
+    suspend fun updateOrderPaymentStatusAsync(orderCode: String, newPaymentStatus: String): Boolean =
+        withContext(Dispatchers.IO) { updateOrderPaymentStatus(orderCode, newPaymentStatus) }
+
+    suspend fun updateOrderStatusAndPaymentAsync(
+        orderCode: String,
+        newStatus: String?,
+        newPaymentStatus: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        updateOrderStatusAndPayment(orderCode, newStatus, newPaymentStatus)
     }
 }

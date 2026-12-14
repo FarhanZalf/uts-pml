@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import farhan.zalfanudin.uts.data.CartDatabaseHelper
 import farhan.zalfanudin.uts.databinding.ActivityCheckoutBinding
+import farhan.zalfanudin.uts.util.OsmMapHelper
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -251,10 +252,23 @@ class CheckoutActivity : AppCompatActivity() {
         osmMapView.setTileSource(TileSourceFactory.MAPNIK)
         osmMapView.setMultiTouchControls(true)
 
+        // Polygon Area Zona Pengantaran Erles Bakery (Poin UAS #8: OpenStreetMaps Polygon)
+        val deliveryZonePolygon = OsmMapHelper.createDeliveryZonePolygon(osmMapView)
+        osmMapView.overlays.add(deliveryZonePolygon)
+
+        // Marker Outlet Erles Bakery
+        val bakeryMarker = Marker(osmMapView).apply {
+            position = OsmMapHelper.BAKERY_LOCATION
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            title = "Outlet Erles Bakery"
+            snippet = "Jl. Mayor Bismo No. 27 Kediri"
+        }
+        osmMapView.overlays.add(bakeryMarker)
+
         // Pusat peta awal: Kota Kediri
         var selectedGeoPoint = GeoPoint(-7.8166, 112.0118)
         val mapController = osmMapView.controller
-        mapController.setZoom(16.0)
+        mapController.setZoom(14.5)
         mapController.setCenter(selectedGeoPoint)
 
         // Marker Rumah Pelanggan
@@ -265,7 +279,19 @@ class CheckoutActivity : AppCompatActivity() {
         }
         osmMapView.overlays.add(marker)
 
-        tvSelectedAddressDesc.text = reverseGeocodeCoords(selectedGeoPoint.latitude, selectedGeoPoint.longitude)
+        fun formatPointSummary(point: GeoPoint): String {
+            val addr = reverseGeocodeCoords(point.latitude, point.longitude)
+            val distKm = OsmMapHelper.haversineKm(OsmMapHelper.BAKERY_LOCATION, point)
+            val zoneBadge = if (OsmMapHelper.isInsideDeliveryZone(point)) {
+                "✓ Dalam Zona Antar (${String.format(Locale.US, "%.1f", distKm)} km)"
+            } else {
+                "⚠ Di Luar Zona 5 km (${String.format(Locale.US, "%.1f", distKm)} km)"
+            }
+            return "$addr\n$zoneBadge"
+        }
+
+        var currentResolvedAddress = reverseGeocodeCoords(selectedGeoPoint.latitude, selectedGeoPoint.longitude)
+        tvSelectedAddressDesc.text = formatPointSummary(selectedGeoPoint)
 
         // Listener klik/ketuk pada peta OSM untuk memindahkan titik pin
         val mapEventsReceiver = object : MapEventsReceiver {
@@ -274,7 +300,8 @@ class CheckoutActivity : AppCompatActivity() {
                     selectedGeoPoint = p
                     marker.position = p
                     osmMapView.invalidate()
-                    tvSelectedAddressDesc.text = reverseGeocodeCoords(p.latitude, p.longitude)
+                    currentResolvedAddress = reverseGeocodeCoords(p.latitude, p.longitude)
+                    tvSelectedAddressDesc.text = formatPointSummary(p)
                 }
                 return true
             }
@@ -293,7 +320,7 @@ class CheckoutActivity : AppCompatActivity() {
         }
 
         btnConfirmLocation.setOnClickListener {
-            binding.etCustomerAddress.setText(tvSelectedAddressDesc.text.toString())
+            binding.etCustomerAddress.setText(currentResolvedAddress)
             osmMapView.onDetach()
             dialog.dismiss()
             Toast.makeText(this, "Lokasi berhasil dipilih dari Peta OSM", Toast.LENGTH_SHORT).show()
@@ -359,6 +386,37 @@ class CheckoutActivity : AppCompatActivity() {
 
         binding.cbGreetingCard.setOnCheckedChangeListener { _, _ -> checkListener() }
         binding.cbCandles.setOnCheckedChangeListener { _, _ -> checkListener() }
+
+        // Generator Teks Kartu Ucapan via Gemini AI (Poin UAS #14)
+        binding.btnGenerateAiNote.setOnClickListener {
+            val customerName = binding.etCustomerName.text.toString().trim()
+            val hint = binding.etOrderNotes.text.toString().trim()
+            binding.btnGenerateAiNote.isEnabled = false
+            binding.btnGenerateAiNote.text = "Meracik..."
+
+            lifecycleScope.launch {
+                val result = farhan.zalfanudin.uts.network.GeminiService.generateGreetingCardNote(
+                    context = this@CheckoutActivity,
+                    customerName = customerName,
+                    existingHint = hint
+                )
+                binding.btnGenerateAiNote.isEnabled = true
+                binding.btnGenerateAiNote.text = "✨ Buat Ucapan AI"
+
+                result.onSuccess { generatedText ->
+                    binding.etOrderNotes.setText("Kartu Ucapan: $generatedText")
+                    Toast.makeText(this@CheckoutActivity, "Ucapan dibuat oleh Gemini AI!", Toast.LENGTH_SHORT).show()
+                }.onFailure { err ->
+                    val fallbackGreeting = "Selamat merayakan hari spesial! Semoga kebahagiaan dan manisnya hari ini selalu menyertai."
+                    binding.etOrderNotes.setText("Kartu Ucapan: $fallbackGreeting")
+                    Toast.makeText(
+                        this@CheckoutActivity,
+                        "${err.message ?: "Mode offline"} — memakai ucapan template",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun setupPaymentMethodRadioGroup() {
@@ -378,8 +436,10 @@ class CheckoutActivity : AppCompatActivity() {
     }
 
     private fun calculateTotals() {
-        subtotal = cartDbHelper.getTotalPrice()
-        updateTotalViews()
+        lifecycleScope.launch {
+            subtotal = cartDbHelper.getTotalPriceAsync()
+            updateTotalViews()
+        }
     }
 
     private fun updateTotalViews() {
@@ -420,11 +480,23 @@ class CheckoutActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val cartItems = cartDbHelper.getAllCartItems()
-            if (cartItems.isEmpty()) {
-                Toast.makeText(this, "Keranjang belanja kosong", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+            lifecycleScope.launch {
+                val cartItems = cartDbHelper.getAllCartItemsAsync()
+                if (cartItems.isEmpty()) {
+                    Toast.makeText(this@CheckoutActivity, "Keranjang belanja kosong", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                submitCheckoutOrder(name, phone, address, cartItems)
             }
+        }
+    }
+
+    private fun submitCheckoutOrder(
+        name: String,
+        phone: String,
+        address: String,
+        cartItems: List<farhan.zalfanudin.uts.model.CartItem>
+    ) {
 
             // Simpan Nama & Nomor HP ke SharedPreferences
             sharedPreferences.edit()
@@ -550,7 +622,6 @@ class CheckoutActivity : AppCompatActivity() {
                     }
                 }
             )
-        }
     }
 
     private fun syncOrderToFirestore(order: farhan.zalfanudin.uts.model.Order) {
