@@ -50,8 +50,8 @@ class TrackingFragment : Fragment() {
     private var firestoreListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var pollingJob: kotlinx.coroutines.Job? = null
 
-    // Poin UAS #12: CameraX (Foto Bukti Bayar & Real-time QR Scanner), #26: Gallery & #33: Supabase Storage
-    private var pendingCameraMode: String = CameraXActivity.MODE_PROOF_CAPTURE
+    // Poin UTS #20: Kamera, #26: Gallery & #33: Supabase Storage
+    private var cameraPhotoUri: Uri? = null
 
     private val pickPaymentProofLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -64,24 +64,14 @@ class TrackingFragment : Fragment() {
         }
     }
 
-    private val cameraXLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
-        val data = result.data ?: return@registerForActivityResult
-
-        val capturedUriStr = data.getStringExtra(CameraXActivity.EXTRA_CAPTURED_URI)
-        if (!capturedUriStr.isNullOrEmpty()) {
+    private val takeCameraProofLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success && cameraPhotoUri != null) {
             val order = currentDisplayedOrder
             if (order != null) {
-                uploadProofToSupabase(Uri.parse(capturedUriStr), order)
+                uploadProofToSupabase(cameraPhotoUri!!, order)
             }
-            return@registerForActivityResult
-        }
-
-        val scannedQr = data.getStringExtra(CameraXActivity.EXTRA_QR_RESULT)?.trim()
-        if (!scannedQr.isNullOrEmpty()) {
-            handleScannedQrOrder(scannedQr)
         }
     }
 
@@ -89,11 +79,11 @@ class TrackingFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (isGranted) {
-            launchCameraX(pendingCameraMode)
+            launchCamera()
         } else {
             Toast.makeText(
                 requireContext(),
-                "Izin kamera diperlukan untuk menjalankan CameraX.",
+                "Izin kamera diperlukan untuk memotret bukti pembayaran.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -139,11 +129,6 @@ class TrackingFragment : Fragment() {
             } else {
                 Toast.makeText(requireContext(), "Clipboard kosong. Salin kunci terlebih dahulu.", Toast.LENGTH_SHORT).show()
             }
-        }
-
-        // Tombol Scan QR Real-time via CameraX (Poin UAS #12)
-        binding.btnScanQrSearch.setOnClickListener {
-            openCameraXWithPermission(CameraXActivity.MODE_QR_SCAN)
         }
 
         // Pencarian & Cek Pesanan Langsung Hanya Menggunakan Kunci AES 16-Char
@@ -525,84 +510,52 @@ class TrackingFragment : Fragment() {
         }
     }
 
-    // Dialog Pemilihan Sumber: CameraX (Poin UAS #12) atau Galeri (Poin #26)
+    // Dialog Pemilihan Sumber: Kamera HP (Poin #20) atau Galeri (Poin #26)
     private fun showUploadProofSourceDialog(order: Order) {
         val options = arrayOf(
-            "Ambil Foto Struk (CameraX)",
+            "Ambil Foto Struk (Kamera HP)",
             "Pilih dari Galeri HP (Screenshot / File)"
         )
         AlertDialog.Builder(requireContext())
             .setTitle("Pilih Sumber Bukti Pembayaran")
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> openCameraXWithPermission(CameraXActivity.MODE_PROOF_CAPTURE)
-                    1 -> pickPaymentProofLauncher.launch("image/*")
+                    0 -> {
+                        // Kamera Langsung (Poin UTS #20)
+                        if (ContextCompat.checkSelfPermission(
+                                requireContext(),
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            launchCamera()
+                        } else {
+                            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }
+                    1 -> {
+                        // Galeri HP (Poin UTS #26)
+                        pickPaymentProofLauncher.launch("image/*")
+                    }
                 }
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
-    private fun openCameraXWithPermission(mode: String) {
-        pendingCameraMode = mode
-        if (ContextCompat.checkSelfPermission(
-                requireContext(),
-                Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            launchCameraX(mode)
-        } else {
-            requestCameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
-    // Meluncurkan CameraXActivity (Poin UAS #12: CameraX 7%)
-    private fun launchCameraX(mode: String) {
+    // Meluncurkan Kamera HP dengan FileProvider (Poin UTS #20)
+    private fun launchCamera() {
         try {
-            val intent = Intent(requireContext(), CameraXActivity::class.java).apply {
-                putExtra(CameraXActivity.EXTRA_MODE, mode)
-            }
-            cameraXLauncher.launch(intent)
+            val context = requireContext()
+            val photoFile = File(context.cacheDir, "bukti_transfer_camera_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                photoFile
+            )
+            cameraPhotoUri = uri
+            takeCameraProofLauncher.launch(uri)
         } catch (e: Exception) {
-            Toast.makeText(requireContext(), "Gagal membuka CameraX: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun handleScannedQrOrder(qrValue: String) {
-        if (qrValue.length == 16) {
-            binding.etSearchAesKey.setText(qrValue)
-            binding.btnSearchWithKey.performClick()
-            return
-        }
-
-        // QR Code tiket kasir berisi kode pesanan (mis. ORD-2026...)
-        viewLifecycleOwner.lifecycleScope.launch {
-            val localOrder = cartDbHelper.getOrderByCodeAsync(qrValue)
-            if (_binding == null || !isAdded) return@launch
-
-            if (localOrder != null) {
-                displayOrderDetail(localOrder)
-                Toast.makeText(requireContext(), "Pesanan $qrValue ditemukan via Scan QR!", Toast.LENGTH_SHORT).show()
-            } else {
-                farhan.zalfanudin.uts.network.ApiService.trackOrder(
-                    context = requireContext(),
-                    orderCode = qrValue,
-                    onSuccess = { serverOrder ->
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            cartDbHelper.saveOrderAsync(serverOrder)
-                            if (_binding != null && isAdded) {
-                                displayOrderDetail(serverOrder)
-                                Toast.makeText(requireContext(), "Pesanan $qrValue dimuat dari server!", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    onError = {
-                        if (_binding != null && isAdded) {
-                            Toast.makeText(requireContext(), "QR terbaca: $qrValue (tidak ditemukan di server)", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                )
-            }
+            Toast.makeText(requireContext(), "Gagal membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 

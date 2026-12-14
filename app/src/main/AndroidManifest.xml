@@ -46,9 +46,6 @@
             android:name=".AuthActivity"
             android:exported="false" />
         <activity
-            android:name=".CameraXActivity"
-            android:exported="false" />
-        <activity
             android:name=".WebViewActivity"
             android:exported="false" />
         <activity

@@ -14,9 +14,11 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import farhan.zalfanudin.uts.adapter.CartAdapter
+import farhan.zalfanudin.uts.ai.BakeryTflitePredictor
 import farhan.zalfanudin.uts.data.CartDatabaseHelper
 import farhan.zalfanudin.uts.databinding.FragmentCartBinding
 import farhan.zalfanudin.uts.model.CartItem
+import farhan.zalfanudin.uts.model.Product
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -29,6 +31,7 @@ class CartFragment : Fragment() {
     private lateinit var cartDbHelper: CartDatabaseHelper
     private lateinit var cartAdapter: CartAdapter
     private var cartItems = mutableListOf<CartItem>()
+    private var recommendedTfliteProduct: Product? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -125,6 +128,22 @@ class CartFragment : Fragment() {
             val intent = android.content.Intent(requireContext(), CheckoutActivity::class.java)
             startActivity(intent)
         }
+
+        // Tombol Tambah Produk Rekomendasi TensorFlow Lite (Poin UAS #13)
+        binding.btnTfliteAddRecommended.setOnClickListener {
+            val picked = recommendedTfliteProduct ?: return@setOnClickListener
+            viewLifecycleOwner.lifecycleScope.launch {
+                cartDbHelper.addToCartAsync(picked, 1)
+                loadCartData()
+                if (isAdded) {
+                    Toast.makeText(
+                        requireContext(),
+                        "1x ${picked.name} (rekomendasi TFLite) ditambahkan ke keranjang!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
     }
 
     // Memuat seluruh item dari SQLite lokal secara asinkron via Coroutine (Dispatchers.IO)
@@ -148,14 +167,42 @@ class CartFragment : Fragment() {
             if (cartItems.isEmpty()) {
                 binding.layoutCartEmpty.visibility = View.VISIBLE
                 binding.lvCart.visibility = View.GONE
+                binding.cardTfliteInsight.visibility = View.GONE
                 binding.layoutCheckoutBar.visibility = View.GONE
                 binding.btnClearCart.visibility = View.GONE
+                recommendedTfliteProduct = null
             } else {
                 binding.layoutCartEmpty.visibility = View.GONE
                 binding.lvCart.visibility = View.VISIBLE
                 binding.layoutCheckoutBar.visibility = View.VISIBLE
                 binding.btnClearCart.visibility = View.VISIBLE
+                runTflitePrediction(loadedItems)
             }
+        }
+    }
+
+    private fun runTflitePrediction(items: List<CartItem>) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = try {
+                BakeryTflitePredictor.predictFromCartAsync(requireContext(), items)
+            } catch (_: Exception) {
+                null
+            }
+            if (_binding == null || !isAdded) return@launch
+
+            if (result == null) {
+                binding.cardTfliteInsight.visibility = View.GONE
+                recommendedTfliteProduct = null
+                return@launch
+            }
+
+            recommendedTfliteProduct = result.recommendedProduct
+            binding.cardTfliteInsight.visibility = View.VISIBLE
+            binding.tvTflitePrepTime.text = "⏱️ Siap ~${result.estimatedMinutes} mnt"
+            binding.tvTfliteReason.text =
+                "${result.reasonText} (Keyakinan AI: ${result.confidencePercent}%)"
+            binding.tvTfliteUpsellTitle.text =
+                "💡 ${result.recommendedProduct.name} • ${formatRupiah(result.recommendedProduct.price)}"
         }
     }
 

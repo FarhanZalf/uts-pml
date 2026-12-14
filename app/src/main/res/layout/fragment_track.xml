@@ -104,18 +104,6 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
-            <Button
-                android:id="@+id/btnScanQrSearch"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="@color/primary_dark"
-                android:text="📷 Scan QR Nota / Kunci Pesanan (CameraX Real-Time)"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- KARTU UTAMA: PESANAN AKTIF ANDA (Otomatis Muncul Teratas) -->

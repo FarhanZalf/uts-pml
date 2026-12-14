@@ -47,6 +47,10 @@ android {
         viewBinding = true
         buildConfig = true
     }
+
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -62,12 +66,8 @@ dependencies {
     // OpenStreetMap (OSM) peta lokasi toko & pengantaran
     implementation("org.osmdroid:osmdroid-android:6.1.18")
 
-    // Jetpack CameraX untuk foto bukti transfer berbingkai panduan & real-time QR Scanner (Poin UAS #12: CameraX 7%)
-    val cameraxVersion = "1.4.1"
-    implementation("androidx.camera:camera-core:$cameraxVersion")
-    implementation("androidx.camera:camera-camera2:$cameraxVersion")
-    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-    implementation("androidx.camera:camera-view:$cameraxVersion")
+    // AI Model / TensorFlow Lite untuk prediksi waktu penyiapan & rekomendasi pelengkap keranjang (Poin UAS #13: 5%)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // Pustaka Volley untuk konsumsi HTTP REST API backend Laravel (Poin UTS #19: Volley 1% & #18: MySQL Web Service 2%)
     implementation("com.android.volley:volley:1.2.1")

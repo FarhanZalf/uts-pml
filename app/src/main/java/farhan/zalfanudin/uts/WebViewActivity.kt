@@ -1,6 +1,8 @@
 package farhan.zalfanudin.uts
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebChromeClient
@@ -15,18 +17,17 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import farhan.zalfanudin.uts.databinding.ActivityWebviewBinding
-import farhan.zalfanudin.uts.network.ApiConfig
 
 /**
  * Implementasi WebView Terintegrasi (Poin UAS #9: WebView 5%)
- * Menampilkan Website Publik Erles Bakery (port 5173 pada host API yang aktif)
+ * Menampilkan Website Publik Resmi Erles Bakery (https://webprofile-erles-bakery.netlify.app)
  * dengan fallback otomatis ke halaman HTML interaktif lokal di assets/.
  */
 class WebViewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityWebviewBinding
     private var showingLocalFallback = false
-    private lateinit var liveWebUrl: String
+    private val liveWebUrl: String = PUBLIC_WEB_URL
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +45,6 @@ class WebViewActivity : AppCompatActivity() {
             insets
         }
 
-        liveWebUrl = derivePublicWebUrl()
         setupWebView()
         setupControls()
 
@@ -63,18 +63,6 @@ class WebViewActivity : AppCompatActivity() {
             loadRemoteUrl(initialUrl)
         } else {
             loadRemoteUrl(liveWebUrl)
-        }
-    }
-
-    private fun derivePublicWebUrl(): String {
-        val apiBase = ApiConfig.getBaseUrl(this)
-        return try {
-            val uri = android.net.Uri.parse(apiBase)
-            val host = uri.host ?: "127.0.0.1"
-            val scheme = uri.scheme ?: "http"
-            "$scheme://$host:5173"
-        } catch (_: Exception) {
-            "http://127.0.0.1:5173"
         }
     }
 
@@ -108,7 +96,17 @@ class WebViewActivity : AppCompatActivity() {
 
         binding.webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                // Pertahankan navigasi link tetap di dalam WebView aplikasi
+                val url = request?.url?.toString().orEmpty()
+                val scheme = request?.url?.scheme?.lowercase().orEmpty()
+                if (scheme != "http" && scheme != "https" && scheme != "file" && url.isNotEmpty()) {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        true
+                    } catch (_: Exception) {
+                        true
+                    }
+                }
+                // Pertahankan navigasi HTTP/HTTPS tetap di dalam WebView aplikasi
                 return false
             }
 
@@ -179,6 +177,7 @@ class WebViewActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_URL = "extra_web_url"
+        const val PUBLIC_WEB_URL = "https://webprofile-erles-bakery.netlify.app"
         private const val LOCAL_FALLBACK_URL = "file:///android_asset/erles_web_info.html"
     }
 }
