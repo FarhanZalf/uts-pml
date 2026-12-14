@@ -21,14 +21,14 @@ object SupabaseStorageUtil {
     const val SUPABASE_ANON_KEY = "sb_publishable_PLDGK5XLYBLBCiZdPxXkow_tn-1XQCS"
     const val BUCKET_NAME = "storage"
 
-    // =========================================================================
-    // [MODEL 1: THREADING MANUAL DENGAN JAVA EXECUTOR & MAIN HANDLER]
-    // =========================================================================
-    // 1. Thread Latar Belakang (Worker Thread):
-    //    Executors.newSingleThreadExecutor() mengeksekusi operasi upload & kompresi.
-    // 2. Thread Utama (Main Thread / UI Thread):
-    //    Handler(Looper.getMainLooper()) mem-posting callback kembali ke UI Thread.
-    // =========================================================================
+
+    // Upload asinkron dengan ExecutorService + Handler ke UI thread
+
+
+
+
+
+
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -139,15 +139,15 @@ object SupabaseStorageUtil {
         return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
     }
 
-    // =========================================================================
-    // [MODEL 2: ASYNCHRONOUS DENGAN KOTLIN COROUTINES (DISPATCHERS.IO & MAIN)]
-    // =========================================================================
-    // 1. Dispatchers.IO:
-    //    Menjalankan proses kompresi gambar & koneksi HTTP Network I/O di Background Thread.
-    // 2. Dispatchers.Main:
-    //    Mem-posting hasil pemanggilan sukses/gagal ke Main Thread (UI Thread)
-    //    secara deklaratif tanpa perlu manual Handler.
-    // =========================================================================
+
+    // Upload asinkron via Coroutines (Dispatchers.IO -> Main)
+
+
+
+
+
+
+
     suspend fun uploadPaymentProofCoroutine(
         context: Context,
         imageUri: Uri,

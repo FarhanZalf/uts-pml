@@ -405,10 +405,10 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         return rows > 0
     }
 
-    // =========================================================================
+
     // Operasi database SQLite via Coroutines
-    // Seluruh operasi INSERT, UPDATE, DELETE, SELECT dijalankan di Dispatchers.IO
-    // =========================================================================
+
+
 
     suspend fun addToCartAsync(product: Product, quantityToAdd: Int = 1): Boolean =
         withContext(Dispatchers.IO) { addToCart(product, quantityToAdd) }

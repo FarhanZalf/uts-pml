@@ -557,11 +557,11 @@ class CheckoutActivity : AppCompatActivity() {
                         rawCatatanCipher = createdOrder.rawCatatanCipher
                     )
 
-                    // =========================================================================
-                    // [KOTLIN COROUTINE & THREADING MODEL - ORDER BERHASIL DISINKRONISASI]
-                    // 1. Dispatchers.IO (Background Thread): Menyimpan ke SQLite & Firestore secara asinkron
-                    // 2. Dispatchers.Main (Main Thread / UI Thread): Menampilkan Dialog Konfirmasi ke Pengguna
-                    // =========================================================================
+
+                    // Simpan order ke SQLite & Firestore lalu tampilkan dialog sukses
+
+
+
                     lifecycleScope.launch(Dispatchers.IO) {
                         // [BACKGROUND THREAD - DISPATCHERS.IO]
                         // Operasi Disk Database SQLite & Network Firestore di thread latar belakang
@@ -604,10 +604,10 @@ class CheckoutActivity : AppCompatActivity() {
                         aesKey = offlineKey
                     )
 
-                    // =========================================================================
-                    // [KOTLIN COROUTINE & THREADING MODEL - FALLBACK OFFLINE]
-                    // Menyimpan transaksi offline ke SQLite di background thread lalu membuka dialog di UI thread
-                    // =========================================================================
+
+                    // Fallback offline: simpan order lokal & Firestore lalu tampilkan dialog
+
+
                     lifecycleScope.launch(Dispatchers.IO) {
                         // [BACKGROUND THREAD - DISPATCHERS.IO]
                         cartDbHelper.saveOrder(fallbackOrder)

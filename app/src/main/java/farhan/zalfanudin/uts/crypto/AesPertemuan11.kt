@@ -73,16 +73,16 @@ object AesPertemuan11 {
         }
     }
 
-    // =========================================================================
-    // PENERAPAN KOTLIN COROUTINE & THREADING (SESUAI MATERI PML)
-    // =========================================================================
-    // 1. Dispatchers.Default / Dispatchers.IO:
-    //    Menjalankan proses enkripsi & dekripsi AES yang memakan siklus CPU
-    //    di THREAD LATAR BELAKANG (Background Worker Thread) via Kotlin Coroutine.
-    // 2. Dispatchers.Main (Main Thread / UI Thread):
-    //    Thread utama yang memanggil coroutine ini dan menerima hasil teks pulih
-    //    untuk langsung ditampilkan ke komponen UI (TextView, Toast, Card).
-    // =========================================================================
+
+    // Enkripsi & dekripsi AES asinkron di Dispatchers.Default
+
+
+
+
+
+
+
+
 
     /**
      * Enkripsi AES asinkron berbasis KOTLIN COROUTINE.

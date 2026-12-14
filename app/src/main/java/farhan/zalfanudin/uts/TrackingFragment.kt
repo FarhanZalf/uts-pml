@@ -407,10 +407,10 @@ class TrackingFragment : Fragment() {
             return
         }
 
-        // =========================================================================
-        // [KOTLIN COROUTINE: lifecycleScope.launch(Dispatchers.Main)]
-        // Menjalankan operasi asinkron terikat lifecycle fragment di Main Thread
-        // =========================================================================
+
+        // Verifikasi kunci AES 16-karakter di background thread
+
+
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
             // [MAIN THREAD] 1. Feedback visual awal saat proses dimulai
             binding.tvCryptoVerifyFeedback.visibility = View.VISIBLE
@@ -418,20 +418,20 @@ class TrackingFragment : Fragment() {
             binding.tvCryptoVerifyFeedback.setTextColor(android.graphics.Color.parseColor("#0369A1"))
             binding.tvCryptoVerifyFeedback.text = "Memproses verifikasi kriptografi AES-128 via Coroutine..."
 
-            // =====================================================================
-            // [BACKGROUND WORKER THREAD: withContext(Dispatchers.Default)]
-            // Beralih ke background thread untuk memproses komputasi kriptografi AES
-            // =====================================================================
+
+
+
+
             val isMatch = withContext(Dispatchers.Default) {
                 val expectedKey = order.aesKey.ifEmpty { "Qwertyui87651234" }
                 // Eksekusi pencocokan kunci AES 16-karakter di background thread
                 keyToTest == expectedKey
             }
 
-            // =====================================================================
-            // [MAIN THREAD / UI THREAD: Kembali ke Dispatchers.Main]
-            // Memperbarui tampilan layar (UI Widgets) setelah kalkulasi selesai
-            // =====================================================================
+
+
+
+
             if (isMatch) {
                 // Sukses Dekripsi (Plaintext) di Main Thread
                 isCiphertextMode = false
@@ -833,12 +833,12 @@ class TrackingFragment : Fragment() {
         )
     }
 
-    // =========================================================================
-    // [KOTLIN COROUTINE: AUTO-POLLING STATUS PESANAN DARI SERVER WEB ADMIN]
-    // Berjalan di latar belakang setiap 3 detik secara non-blocking.
-    // Saat status pesanan diubah di Web Admin (Processing -> Ready -> Selesai),
-    // aplikasi mobile langsung mendeteksi dan meng-update UI secara otomatis.
-    // =========================================================================
+
+    // Auto-polling status pesanan dari server tiap 3 detik
+
+
+
+
     private fun startOrderStatusPolling(orderCode: String) {
         pollingJob?.cancel()
         pollingJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
