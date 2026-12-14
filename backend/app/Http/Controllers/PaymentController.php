@@ -175,7 +175,7 @@ class PaymentController extends Controller
      * Public payment confirmation from customer mobile app / checkout tracking.
      * Supports POST /api/orders/pay and POST /api/orders/{idOrCode}/pay.
      */
-    // Fitur UAS #1 & #7: sinkronisasi pembayaran lunas otomatis dan URL bukti Supabase dari aplikasi Android.
+    // Terima konfirmasi bayar dan URL bukti Supabase dari mobile.
     public function publicPay(Request $request, ?string $idOrCode = null): JsonResponse
     {
         $lookup = $idOrCode ?: ($request->input('kode_pesanan') ?? $request->input('order_id'));

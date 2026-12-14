@@ -252,7 +252,7 @@ class CheckoutActivity : AppCompatActivity() {
         osmMapView.setTileSource(TileSourceFactory.MAPNIK)
         osmMapView.setMultiTouchControls(true)
 
-        // Polygon Area Zona Pengantaran Erles Bakery (Poin UAS #8: OpenStreetMaps Polygon)
+        // Polygon zona layanan pengantaran OSM
         val deliveryZonePolygon = OsmMapHelper.createDeliveryZonePolygon(osmMapView)
         osmMapView.overlays.add(deliveryZonePolygon)
 
@@ -387,7 +387,7 @@ class CheckoutActivity : AppCompatActivity() {
         binding.cbGreetingCard.setOnCheckedChangeListener { _, _ -> checkListener() }
         binding.cbCandles.setOnCheckedChangeListener { _, _ -> checkListener() }
 
-        // Generator Teks Kartu Ucapan via Gemini AI (Poin UAS #14)
+        // Generate teks kartu ucapan via Gemini AI
         binding.btnGenerateAiNote.setOnClickListener {
             val customerName = binding.etCustomerName.text.toString().trim()
             val hint = binding.etOrderNotes.text.toString().trim()
@@ -625,7 +625,7 @@ class CheckoutActivity : AppCompatActivity() {
             )
     }
 
-    // Fitur UAS #4 (Firebase Firestore): kirim data pesanan baru ke koleksi order_status secara realtime.
+    // Simpan status pesanan baru ke Firestore
     private fun syncOrderToFirestore(order: farhan.zalfanudin.uts.model.Order) {
         try {
             val firestoreData = hashMapOf(

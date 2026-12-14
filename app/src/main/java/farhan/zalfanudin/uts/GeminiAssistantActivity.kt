@@ -23,7 +23,7 @@ import farhan.zalfanudin.uts.network.GeminiService
 import kotlinx.coroutines.launch
 
 /**
- * Halaman Konsultasi Produk Berbasis LLM / Gemini AI (Poin UAS #14: 6%).
+ * Konsultasi produk Erles Bakery berbasis Gemini AI.
  */
 class GeminiAssistantActivity : AppCompatActivity() {
 

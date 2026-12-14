@@ -13,7 +13,7 @@ import java.nio.channels.FileChannel
 import kotlin.math.roundToInt
 
 /**
- * Prediktor AI Lokal Berbasis TensorFlow Lite (Poin UAS #13: 5%).
+ * Prediksi waktu siap dan rekomendasi produk berbasis TensorFlow Lite.
  * Memuat model terlatih `assets/bakery_predictor.tflite` dan menjalankan inferensi
  * di background thread (Dispatchers.Default) untuk memprediksi:
  * 1. Estimasi waktu penyiapan & pengemasan pesanan (menit).

@@ -12,7 +12,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Integrasi LLM / Gemini AI (Poin UAS #14: 6%)
+ * Integrasi Gemini AI API
  * Menggunakan Google Gemini REST API (gemini-3.5-flash-lite) dengan Kotlin Coroutines (Dispatchers.IO)
  * serta pembatasan topik ketat khusus layanan dan katalog Erles Bakery.
  */

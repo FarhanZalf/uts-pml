@@ -19,7 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import farhan.zalfanudin.uts.databinding.ActivityWebviewBinding
 
 /**
- * Implementasi WebView Terintegrasi (Poin UAS #9: WebView 5%)
+ * WebView profil resmi Erles Bakery
  * Menampilkan Website Publik Resmi Erles Bakery (https://webprofile-erles-bakery.netlify.app)
  * dengan fallback otomatis ke halaman HTML interaktif lokal di assets/.
  */

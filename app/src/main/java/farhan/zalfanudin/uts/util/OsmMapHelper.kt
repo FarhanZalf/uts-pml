@@ -18,7 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Helper OpenStreetMap (OSM) terpadu untuk fitur UAS #8:
+ * Helper OpenStreetMap untuk zona layanan dan rute OSRM:
  * - Polygon area zona layanan pengantaran Erles Bakery (radius 5 km Kota Kediri)
  * - Routing jalan raya nyata via OSRM public API menggunakan Kotlin Coroutines (Dispatchers.IO)
  * - Fallback rute & estimasi jarak Haversine jika offline

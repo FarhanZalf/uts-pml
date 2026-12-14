@@ -14,7 +14,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-// Fitur UAS #7 (Supabase Storage): unggah foto bukti pembayaran ke bucket publik dan ambil URL publiknya.
+// Upload bukti transfer ke Supabase Storage
 object SupabaseStorageUtil {
 
     const val SUPABASE_URL = "https://qjkveuvuqdpxzoeocbqx.supabase.co"

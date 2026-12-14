@@ -7,7 +7,7 @@ import android.content.Context
  * Default untuk Android Emulator: http://10.0.2.2:8000/api
  * Mendukung SharedPreferences jika ingin diarahkan ke IP LAN PC (misal: http://192.168.1.10:8000/api).
  */
-// Fitur UAS #1 (Integrasi Web & DB): konfigurasi base URL REST API backend Laravel untuk USB atau Wi-Fi LAN.
+// Konfigurasi base URL REST API Laravel
 object ApiConfig {
 
     private const val PREFS_NAME = "erles_api_prefs"

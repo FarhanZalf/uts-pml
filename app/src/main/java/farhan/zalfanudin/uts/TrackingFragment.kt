@@ -511,7 +511,7 @@ class TrackingFragment : Fragment() {
     }
 
     // Dialog Pemilihan Sumber: Kamera HP (Poin #20) atau Galeri (Poin #26)
-    // Fitur UAS #12 & #7 (Kamera/Galeri & Supabase): pilih sumber foto bukti pembayaran untuk diunggah.
+    // Pilih kamera atau galeri untuk upload bukti bayar
     private fun showUploadProofSourceDialog(order: Order) {
         val options = arrayOf(
             "Ambil Foto Struk (Kamera HP)",
@@ -751,7 +751,7 @@ class TrackingFragment : Fragment() {
             }
     }
 
-    // Fitur UAS #1 (Integrasi Web & DB): polling status pesanan dan sinkronisasi ulang pembayaran ke server.
+    // Sync status & pembayaran dari server
     private fun syncOrderWithServer(orderCode: String) {
         farhan.zalfanudin.uts.network.ApiService.trackOrder(
             context = requireContext(),
@@ -1259,7 +1259,7 @@ class TrackingFragment : Fragment() {
         osmMapView.controller.setZoom(14.5)
         osmMapView.controller.setCenter(bakeryPoint)
 
-        // Polygon Zona Pengantaran Kota Kediri (Poin UAS #8)
+        // Polygon zona pengantaran Kota Kediri
         osmMapView.overlays.add(OsmMapHelper.createDeliveryZonePolygon(osmMapView))
 
         val marker = Marker(osmMapView).apply {
@@ -1309,7 +1309,7 @@ class TrackingFragment : Fragment() {
         val bakeryPoint = OsmMapHelper.BAKERY_LOCATION
         val customerPoint = getDestinationGeoPoint(order.address)
 
-        // Polygon Zona Pengantaran Kota Kediri (Poin UAS #8)
+        // Polygon zona pengantaran Kota Kediri
         osmMapView.overlays.add(OsmMapHelper.createDeliveryZonePolygon(osmMapView))
 
         // Marker 1: Outlet Toko

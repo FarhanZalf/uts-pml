@@ -128,7 +128,7 @@
         app:layout_constraintBottom_toTopOf="@id/cardTfliteInsight"
         app:layout_constraintTop_toBottomOf="@id/headerCart" />
 
-    <!-- Kartu Prediksi AI TensorFlow Lite Lokal (Poin UAS #13: AI Model / TensorFlow Lite 5%) -->
+    <!-- Kartu rekomendasi AI TensorFlow Lite -->
     <LinearLayout
         android:id="@+id/cardTfliteInsight"
         android:layout_width="match_parent"

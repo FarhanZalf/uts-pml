@@ -79,7 +79,7 @@
         android:progressTint="@color/primary_dark"
         android:visibility="gone" />
 
-    <!-- Kontainer WebView Utama (Poin UAS #9: WebView 5%) -->
+    <!-- WebView utama profil Erles Bakery -->
     <WebView
         android:id="@+id/webView"
         android:layout_width="match_parent"

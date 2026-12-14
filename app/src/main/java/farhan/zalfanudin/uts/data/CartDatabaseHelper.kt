@@ -11,7 +11,7 @@ import farhan.zalfanudin.uts.model.Product
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Fitur UAS #11 (Threads/Coroutines & SQLite): operasi CRUD keranjang dan riwayat pesanan secara asinkron.
+// SQLite lokal & coroutine database
 class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {
@@ -273,7 +273,7 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         val effectiveAesKey = if (rawAesKey.isNullOrEmpty()) "Qwertyui87651234" else rawAesKey
         val secretKey = resolveOrderSecretKey(effectiveAesKey)
 
-        // Dekripsi AES otomatis saat membaca dari SQLite lokal (Poin UAS #10)
+        // Dekripsi AES saat baca dari SQLite
         val customerName = AesPertemuan11.decryptSafe(rawCustomerName, secretKey)
         val customerPhone = AesPertemuan11.decryptSafe(rawCustomerPhone, secretKey)
         val address = AesPertemuan11.decryptSafe(rawAddress, secretKey)
@@ -301,7 +301,7 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
         val effectiveAesKey = order.aesKey.ifEmpty { "Qwertyui87651234" }
         val secretKey = resolveOrderSecretKey(effectiveAesKey)
 
-        // Enkripsi AES pada data penting sebelum disimpan ke SQLite lokal (Poin UAS #10)
+        // Enkripsi AES sebelum simpan ke SQLite
         val values = ContentValues().apply {
             put(COLUMN_KODE_PESANAN, order.orderCode)
             put(COLUMN_AES_KEY, effectiveAesKey)
@@ -406,7 +406,7 @@ class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_
     }
 
     // =========================================================================
-    // THREADS - COROUTINES PADA TRANSAKSI DATABASE SQLITE (Poin UAS #11)
+    // Operasi database SQLite via Coroutines
     // Seluruh operasi INSERT, UPDATE, DELETE, SELECT dijalankan di Dispatchers.IO
     // =========================================================================
 

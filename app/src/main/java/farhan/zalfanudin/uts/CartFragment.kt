@@ -129,7 +129,7 @@ class CartFragment : Fragment() {
             startActivity(intent)
         }
 
-        // Tombol Tambah Produk Rekomendasi TensorFlow Lite (Poin UAS #13)
+        // Tambah produk rekomendasi TensorFlow Lite
         binding.btnTfliteAddRecommended.setOnClickListener {
             val picked = recommendedTfliteProduct ?: return@setOnClickListener
             viewLifecycleOwner.lifecycleScope.launch {

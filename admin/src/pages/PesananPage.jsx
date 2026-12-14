@@ -1057,7 +1057,7 @@ export default function PesananPage() {
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Metode</th>
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Tipe</th>
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Catatan</th>
-                        {/* Kolom bukti bayar otomatis dari Supabase Storage (Fitur UAS #1 & #7) */}
+                        {/* Kolom bukti bayar dari Supabase Storage */}
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Bukti</th>
                         <th style={{ padding: '8px 12px', textAlign: 'right', color: '#64748B' }}>Nominal</th>
                       </tr>
