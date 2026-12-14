@@ -7,6 +7,7 @@ import android.content.Context
  * Default untuk Android Emulator: http://10.0.2.2:8000/api
  * Mendukung SharedPreferences jika ingin diarahkan ke IP LAN PC (misal: http://192.168.1.10:8000/api).
  */
+// Fitur UAS #1 (Integrasi Web & DB): konfigurasi base URL REST API backend Laravel untuk USB atau Wi-Fi LAN.
 object ApiConfig {
 
     private const val PREFS_NAME = "erles_api_prefs"
@@ -14,7 +15,7 @@ object ApiConfig {
 
     // Host backend PC (USB adb reverse: 127.0.0.1:8000 / LAN Wi-Fi: 192.168.48.125:8000):
     const val DEFAULT_BASE_URL = "http://127.0.0.1:8000/api"
-    const val LAN_BASE_URL = "http://192.168.48.125:8000/api"
+    const val LAN_BASE_URL = "http://192.168.1.25:8000/api"
 
     fun getBaseUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

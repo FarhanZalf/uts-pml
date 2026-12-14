@@ -231,4 +231,77 @@ class PaymentApiTest extends TestCase
         $this->assertEquals(0, (float) $order->paid_amount);
         $this->assertEquals('unpaid', $order->payment_status);
     }
+
+    public function test_public_pay_records_payment_with_proof_and_updates_order_to_paid(): void
+    {
+        $order = Order::factory()->create([
+            'kode_pesanan' => 'ORD-TEST-0001',
+            'total_price' => 75000,
+            'payment_status' => 'unpaid',
+            'paid_amount' => 0,
+        ]);
+
+        $proofUrl = 'https://qjkveuvuqdpxzoeocbqx.supabase.co/storage/v1/object/public/storage/bukti_ORD-TEST-0001.jpg';
+
+        $response = $this->postJson('/api/orders/pay', [
+            'kode_pesanan' => 'ORD-TEST-0001',
+            'nominal' => 75000,
+            'metode' => 'Transfer BCA',
+            'tipe' => 'lunas',
+            'catatan' => 'Pembayaran dari Aplikasi Mobile',
+            'bukti_bayar' => $proofUrl,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.kode_pesanan', 'ORD-TEST-0001')
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payments.0.bukti_bayar', $proofUrl);
+
+        $order->refresh();
+        $this->assertEquals('paid', $order->payment_status);
+        $this->assertEquals(75000, (float) $order->paid_amount);
+
+        $this->assertDatabaseHas('payments', [
+            'order_id' => $order->id,
+            'metode' => 'transfer',
+            'bukti_bayar' => $proofUrl,
+        ]);
+        $this->assertDatabaseHas('finance_transactions', [
+            'order_id' => $order->id,
+            'nominal' => 75000,
+            'tipe' => 'pemasukan',
+        ]);
+    }
+
+    public function test_public_pay_updates_proof_url_when_order_already_paid(): void
+    {
+        $order = Order::factory()->create([
+            'kode_pesanan' => 'ORD-TEST-0002',
+            'total_price' => 50000,
+            'payment_status' => 'unpaid',
+            'paid_amount' => 0,
+        ]);
+
+        $this->postJson('/api/orders/ORD-TEST-0002/pay', [
+            'nominal' => 50000,
+            'metode' => 'qris',
+            'tipe' => 'lunas',
+        ])->assertStatus(200);
+
+        $newProofUrl = 'https://qjkveuvuqdpxzoeocbqx.supabase.co/storage/v1/object/public/storage/bukti_ORD-TEST-0002.jpg';
+
+        $res = $this->postJson('/api/orders/pay', [
+            'kode_pesanan' => 'ORD-TEST-0002',
+            'nominal' => 50000,
+            'metode' => 'qris',
+            'bukti_bayar' => $newProofUrl,
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.payments.0.bukti_bayar', $newProofUrl);
+
+        $this->assertEquals(1, Payment::where('order_id', $order->id)->count());
+    }
 }

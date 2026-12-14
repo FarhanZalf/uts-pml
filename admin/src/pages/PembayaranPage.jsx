@@ -752,7 +752,21 @@ export default function PembayaranPage() {
               <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', fontSize: '13px' }}>
                 <div style={{ color: '#64748B', fontSize: '12px', marginBottom: '6px' }}>Bukti Pembayaran</div>
                 {selectedPayment.bukti_bayar.startsWith('http') ? (
-                  <a
+                  <div>
+                    <img
+                      src={selectedPayment.bukti_bayar}
+                      alt="Bukti pembayaran"
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '220px',
+                        objectFit: 'contain',
+                        borderRadius: '6px',
+                        border: '1px solid #CBD5E1',
+                        marginBottom: '8px',
+                        display: 'block',
+                      }}
+                    />
+                    <a
                     href={selectedPayment.bukti_bayar}
                     target="_blank"
                     rel="noreferrer"
@@ -760,6 +774,7 @@ export default function PembayaranPage() {
                   >
                     Buka File Bukti Bayar
                   </a>
+                  </div>
                 ) : (
                   <div style={{ color: '#334155', fontFamily: 'monospace' }}>
                     {selectedPayment.bukti_bayar}

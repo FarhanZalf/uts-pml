@@ -20,6 +20,7 @@ import java.util.Locale
 /**
  * #18 & #19: Komunikasi jaringan REST API Erles Bakery ERP menggunakan Android Volley.
  */
+// Fitur UAS #1 (Integrasi Web & DB): komunikasi REST API katalog, checkout, pelacakan, dan pembayaran via Volley.
 object ApiService {
 
     private const val TAG = "ApiService"
@@ -479,6 +480,7 @@ object ApiService {
         orderCode: String,
         amount: Double,
         method: String,
+        buktiBayarUrl: String? = null,
         onSuccess: (Order) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -490,6 +492,7 @@ object ApiService {
             put("metode", method.lowercase(Locale.getDefault()))
             put("tipe", "lunas")
             put("catatan", "Pembayaran dari Aplikasi Mobile")
+            if (!buktiBayarUrl.isNullOrBlank()) { put("bukti_bayar", buktiBayarUrl) }
         }
 
         val request = object : JsonObjectRequest(

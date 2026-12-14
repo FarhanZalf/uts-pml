@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PaymentStoreRequest;
+use App\Http\Resources\OrderResource;
 use App\Http\Resources\PaymentResource;
 use App\Models\FinanceTransaction;
 use App\Models\Order;
@@ -118,38 +119,16 @@ class PaymentController extends Controller
         }
 
         $payment = DB::transaction(function () use ($request, $order, $nominal) {
-            $paymentDate = $request->input('tanggal') ?? now()->toDateString();
-            $metode = strtolower($request->input('metode'));
-            $tipe = strtolower($request->input('tipe'));
-
-            $payment = Payment::create([
-                'order_id' => $order->id,
-                'user_id' => $request->user()?->id,
+            return $this->createPaymentRecord($order, [
                 'nominal' => $nominal,
-                'metode' => $metode,
-                'tipe' => $tipe,
-                'tanggal' => $paymentDate,
+                'metode' => strtolower($request->input('metode')),
+                'tipe' => strtolower($request->input('tipe')),
+                'tanggal' => $request->input('tanggal') ?? now()->toDateString(),
                 'catatan' => $request->input('catatan'),
                 'bukti_bayar' => $request->input('bukti_bayar'),
-            ]);
-
-            // Auto-update order payment status & paid amount
-            $order->recalculatePaymentStatus();
-
-            // Auto-create income finance transaction
-            FinanceTransaction::create([
-                'tipe' => 'pemasukan',
-                'nominal' => $nominal,
-                'kategori' => 'Penjualan',
-                'catatan' => "Pembayaran {$tipe} ({$metode}) pesanan {$order->kode_pesanan}" . ($request->filled('catatan') ? ": {$request->input('catatan')}" : ''),
-                'tanggal' => $paymentDate,
-                'user_id' => $request->user()?->id,
-                'order_id' => $order->id,
-                'payment_id' => $payment->id,
-            ]);
-
-            return $payment;
+            ], $request->user()?->id);
         });
+
 
         $payment->load(['order', 'user']);
 
@@ -190,5 +169,128 @@ class PaymentController extends Controller
         });
 
         return $this->success(null, 'Pembayaran berhasil dihapus.');
+    }
+
+    /**
+     * Public payment confirmation from customer mobile app / checkout tracking.
+     * Supports POST /api/orders/pay and POST /api/orders/{idOrCode}/pay.
+     */
+    // Fitur UAS #1 & #7: sinkronisasi pembayaran lunas otomatis dan URL bukti Supabase dari aplikasi Android.
+    public function publicPay(Request $request, ?string $idOrCode = null): JsonResponse
+    {
+        $lookup = $idOrCode ?: ($request->input('kode_pesanan') ?? $request->input('order_id'));
+        if (empty($lookup)) {
+            return $this->error('Kode pesanan wajib diisi.', 422);
+        }
+
+        $validated = $request->validate([
+            'nominal' => ['nullable', 'numeric', 'min:1'],
+            'metode' => ['nullable', 'string', 'max:50'],
+            'tipe' => ['nullable', 'string', 'max:50'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+            'bukti_bayar' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order = is_numeric($lookup)
+            ? Order::find((int) $lookup)
+            : Order::where('kode_pesanan', $lookup)->first();
+
+        if (!$order) {
+            return $this->error('Pesanan tidak ditemukan.', 404);
+        }
+
+        if (Order::normalizeStatus($order->status) === 'cancelled') {
+            return $this->error('Tidak dapat memproses pembayaran untuk pesanan yang telah dibatalkan.', 422);
+        }
+
+        $rawMethod = strtolower(trim((string) ($validated['metode'] ?? 'transfer')));
+        $metode = match (true) {
+            str_contains($rawMethod, 'qris') => 'qris',
+            str_contains($rawMethod, 'cash') || str_contains($rawMethod, 'tunai') => 'cash',
+            str_contains($rawMethod, 'transfer') || str_contains($rawMethod, 'bca') || str_contains($rawMethod, 'bank') => 'transfer',
+            in_array($rawMethod, ['debit', 'kartu_kredit'], true) => $rawMethod,
+            default => 'transfer',
+        };
+
+        $rawTipe = strtolower(trim((string) ($validated['tipe'] ?? 'lunas')));
+        $tipe = in_array($rawTipe, ['dp', 'lunas', 'cicilan', 'pelunasan'], true) ? $rawTipe : 'lunas';
+
+        $currentPaid = (float) $order->payments()->sum('nominal');
+        $orderTotal = (float) $order->total_price;
+        $remaining = round(max(0, $orderTotal - $currentPaid), 2);
+        $buktiBayar = $validated['bukti_bayar'] ?? null;
+
+        if ($remaining <= 0) {
+            if (!empty($buktiBayar)) {
+                $latestPayment = $order->payments()->latest('id')->first();
+                if ($latestPayment) {
+                    $latestPayment->update(['bukti_bayar' => $buktiBayar]);
+                }
+            }
+
+            $order->recalculatePaymentStatus();
+            $order->load(['items.product', 'payments']);
+
+            return $this->success(
+                new OrderResource($order),
+                'Bukti pembayaran pesanan berhasil disinkronkan.'
+            );
+        }
+
+        $nominal = isset($validated['nominal'])
+            ? min((float) $validated['nominal'], $remaining)
+            : $remaining;
+
+        DB::transaction(function () use ($order, $nominal, $metode, $tipe, $validated, $buktiBayar) {
+            $this->createPaymentRecord($order, [
+                'nominal' => $nominal,
+                'metode' => $metode,
+                'tipe' => $tipe,
+                'tanggal' => now()->toDateString(),
+                'catatan' => $validated['catatan'] ?? 'Pembayaran dari Aplikasi Mobile',
+                'bukti_bayar' => $buktiBayar,
+            ]);
+        });
+
+        $order->refresh()->load(['items.product', 'payments']);
+
+        return $this->success(
+            new OrderResource($order),
+            'Konfirmasi pembayaran berhasil dicatat.'
+        );
+    }
+
+    /**
+     * Persist a payment row, recalculate order status, and create matching income ledger entry.
+     */
+    private function createPaymentRecord(Order $order, array $data, ?int $userId = null): Payment
+    {
+        $payment = Payment::create([
+            'order_id' => $order->id,
+            'user_id' => $userId,
+            'nominal' => $data['nominal'],
+            'metode' => $data['metode'],
+            'tipe' => $data['tipe'],
+            'tanggal' => $data['tanggal'],
+            'catatan' => $data['catatan'] ?? null,
+            'bukti_bayar' => $data['bukti_bayar'] ?? null,
+        ]);
+
+        // Auto-update order payment status & paid amount
+        $order->recalculatePaymentStatus();
+
+        $extraNote = !empty($data['catatan']) ? ": {$data['catatan']}" : '';
+        FinanceTransaction::create([
+            'tipe' => 'pemasukan',
+            'nominal' => $data['nominal'],
+            'kategori' => 'Penjualan',
+            'catatan' => "Pembayaran {$data['tipe']} ({$data['metode']}) pesanan {$order->kode_pesanan}{$extraNote}",
+            'tanggal' => $data['tanggal'],
+            'user_id' => $userId,
+            'order_id' => $order->id,
+            'payment_id' => $payment->id,
+        ]);
+
+        return $payment;
     }
 }

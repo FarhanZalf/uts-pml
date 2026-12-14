@@ -511,6 +511,7 @@ class TrackingFragment : Fragment() {
     }
 
     // Dialog Pemilihan Sumber: Kamera HP (Poin #20) atau Galeri (Poin #26)
+    // Fitur UAS #12 & #7 (Kamera/Galeri & Supabase): pilih sumber foto bukti pembayaran untuk diunggah.
     private fun showUploadProofSourceDialog(order: Order) {
         val options = arrayOf(
             "Ambil Foto Struk (Kamera HP)",
@@ -580,6 +581,7 @@ class TrackingFragment : Fragment() {
                 binding.layoutProofPreview.visibility = View.VISIBLE
                 binding.ivProofThumbnail.setImageBitmap(bitmap)
                 binding.tvProofStatus.text = "Bukti Tersimpan di Supabase:\n$publicUrl"
+                saveProofUrlLocally(order.orderCode, publicUrl)
 
                 // Update status pembayaran lokal di SQLite secara asinkron via Coroutine
                 viewLifecycleOwner.lifecycleScope.launch {
@@ -611,6 +613,44 @@ class TrackingFragment : Fragment() {
                 } catch (_: Exception) {}
 
                 Toast.makeText(requireContext(), "Bukti transfer berhasil diunggah ke Supabase Storage!", Toast.LENGTH_LONG).show()
+
+                // Sinkronkan pembayaran + URL bukti transfer otomatis ke Backend Laravel & Web Admin
+                farhan.zalfanudin.uts.network.ApiService.confirmPayment(
+                    context = requireContext(),
+                    orderCode = order.orderCode,
+                    amount = order.totalPrice,
+                    method = order.paymentMethod,
+                    buktiBayarUrl = publicUrl,
+                    onSuccess = { serverOrder ->
+                        if (_binding != null && isAdded) {
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                cartDbHelper.updateOrderPaymentStatusAsync(serverOrder.orderCode, serverOrder.paymentStatus)
+                                val updated = cartDbHelper.getOrderByCodeAsync(serverOrder.orderCode) ?: serverOrder
+                                val allOrders = cartDbHelper.getAllOrdersAsync()
+                                if (_binding != null && isAdded) {
+                                    currentDisplayedOrder = updated
+                                    updatePaymentViews(updated)
+                                    populateOrderHistoryList(allOrders)
+                                    Toast.makeText(
+                                        requireContext(),
+                                        "Pembayaran & bukti transfer otomatis tersinkron ke Web Admin!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    },
+                    onError = { errMsg ->
+                        if (_binding != null && isAdded) {
+                            binding.tvProofStatus.text = "Bukti Tersimpan di Supabase (menunggu sinkron server: $errMsg):\n$publicUrl"
+                            Toast.makeText(
+                                requireContext(),
+                                "Bukti masuk Supabase, tapi gagal sinkron ke server Web Admin ($errMsg). Cek kabel USB/Wi-Fi.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                )
             },
             onError = { errorMsg, fallbackBitmap ->
                 if (_binding == null || !isAdded) return@uploadPaymentProof
@@ -711,6 +751,7 @@ class TrackingFragment : Fragment() {
             }
     }
 
+    // Fitur UAS #1 (Integrasi Web & DB): polling status pesanan dan sinkronisasi ulang pembayaran ke server.
     private fun syncOrderWithServer(orderCode: String) {
         farhan.zalfanudin.uts.network.ApiService.trackOrder(
             context = requireContext(),
@@ -729,7 +770,8 @@ class TrackingFragment : Fragment() {
                             context = requireContext(),
                             orderCode = serverOrder.orderCode,
                             amount = serverOrder.totalPrice,
-                            method = "qris",
+                            method = currentDisplayedOrder?.paymentMethod ?: "qris",
+                            buktiBayarUrl = getSavedProofUrlLocally(serverOrder.orderCode),
                             onSuccess = { syncedOrder ->
                                 if (_binding != null && isAdded) {
                                     viewLifecycleOwner.lifecycleScope.launch {
@@ -1349,6 +1391,18 @@ class TrackingFragment : Fragment() {
         } catch (_: Exception) {
             GeoPoint(-7.8220, 112.0140)
         }
+    }
+
+    private fun saveProofUrlLocally(orderCode: String, url: String) {
+        context?.getSharedPreferences("erles_proof_urls", android.content.Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putString("proof_$orderCode", url)
+            ?.apply()
+    }
+
+    private fun getSavedProofUrlLocally(orderCode: String): String? {
+        return context?.getSharedPreferences("erles_proof_urls", android.content.Context.MODE_PRIVATE)
+            ?.getString("proof_$orderCode", null)
     }
 
     override fun onStop() {

@@ -18,6 +18,7 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import farhan.zalfanudin.uts.databinding.ActivityAuthBinding
 
+// Fitur UAS #3 (Firebase Authentication): login dan registrasi pelanggan serta simpan profil ke Firestore.
 class AuthActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAuthBinding

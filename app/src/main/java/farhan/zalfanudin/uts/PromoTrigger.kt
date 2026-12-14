@@ -10,6 +10,7 @@ import com.google.firebase.inappmessaging.FirebaseInAppMessaging
  * Helper object untuk memicu kampanye Firebase In-App Messaging secara terprogram
  * setiap kali aplikasi dibuka (onResume), dengan pembatasan interval (debounce) minimal 2 detik.
  */
+// Fitur UAS #6 (Firebase In-App Messaging): pemicu kampanye promo otomatis saat aplikasi dibuka.
 object PromoTrigger {
 
     private const val TAG = "PromoTrigger"

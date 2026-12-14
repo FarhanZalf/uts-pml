@@ -11,6 +11,7 @@ import farhan.zalfanudin.uts.model.Product
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// Fitur UAS #11 (Threads/Coroutines & SQLite): operasi CRUD keranjang dan riwayat pesanan secara asinkron.
 class CartDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     companion object {

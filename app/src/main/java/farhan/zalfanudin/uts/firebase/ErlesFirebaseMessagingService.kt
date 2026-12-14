@@ -14,6 +14,7 @@ import com.google.firebase.messaging.RemoteMessage
 import farhan.zalfanudin.uts.MainActivity
 import farhan.zalfanudin.uts.R
 
+// Fitur UAS #5 (Firebase Cloud Messaging): penerima notifikasi push FCM dan pengelola channel notifikasi pesanan.
 class ErlesFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {

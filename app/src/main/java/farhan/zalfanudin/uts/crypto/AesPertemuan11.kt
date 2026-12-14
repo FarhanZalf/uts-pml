@@ -17,6 +17,7 @@ import javax.crypto.spec.SecretKeySpec
  * Dosen: Benni Agung Nugroho, S.Kom., M.Cs.
  * Algoritma: AES/CBC/PKCS5PADDING dengan dummy prefix verifikasi.
  */
+// Fitur UAS #10 (Encryption/Decryption AES): enkripsi dan dekripsi data sensitif transaksi pesanan.
 object AesPertemuan11 {
 
     val panjangKey = setOf(16, 24, 32)

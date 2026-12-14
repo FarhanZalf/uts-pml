@@ -1057,6 +1057,8 @@ export default function PesananPage() {
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Metode</th>
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Tipe</th>
                         <th style={{ padding: '8px 12px', color: '#64748B' }}>Catatan</th>
+                        {/* Kolom bukti bayar otomatis dari Supabase Storage (Fitur UAS #1 & #7) */}
+                        <th style={{ padding: '8px 12px', color: '#64748B' }}>Bukti</th>
                         <th style={{ padding: '8px 12px', textAlign: 'right', color: '#64748B' }}>Nominal</th>
                       </tr>
                     </thead>
@@ -1071,6 +1073,38 @@ export default function PesananPage() {
                             </span>
                           </td>
                           <td style={{ padding: '8px 12px', color: '#64748B' }}>{p.catatan || '-'}</td>
+                          <td style={{ padding: '8px 12px', color: '#64748B' }}>
+                            {p.bukti_bayar ? (
+                              <a
+                                href={p.bukti_bayar}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  color: '#4F46E5',
+                                  fontWeight: '600',
+                                  textDecoration: 'underline',
+                                }}
+                              >
+                                <img
+                                  src={p.bukti_bayar}
+                                  alt="Bukti pembayaran"
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    objectFit: 'cover',
+                                    borderRadius: '4px',
+                                    border: '1px solid #CBD5E1',
+                                  }}
+                                />
+                                <span>Lihat</span>
+                              </a>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
                           <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '700', color: '#16A34A' }}>
                             {formatRupiah(p.nominal)}
                           </td>

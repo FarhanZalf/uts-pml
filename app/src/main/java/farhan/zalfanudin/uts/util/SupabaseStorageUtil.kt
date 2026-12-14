@@ -14,11 +14,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
+// Fitur UAS #7 (Supabase Storage): unggah foto bukti pembayaran ke bucket publik dan ambil URL publiknya.
 object SupabaseStorageUtil {
 
-    const val SUPABASE_URL = "https://iohzdauarxzbcynxvgpr.supabase.co"
-    const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvaHpkYXVhcnh6YmN5bnh2Z3ByIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNjg2ODksImV4cCI6MjEwNjg0NDY4OX0.MXoM_uCKhpeii37rZAtp6kaTU8BWEdiLoABphVKa7kU"
-    const val BUCKET_NAME = "bukti-pembayaran"
+    const val SUPABASE_URL = "https://qjkveuvuqdpxzoeocbqx.supabase.co"
+    const val SUPABASE_ANON_KEY = "sb_publishable_PLDGK5XLYBLBCiZdPxXkow_tn-1XQCS"
+    const val BUCKET_NAME = "storage"
 
     // =========================================================================
     // [MODEL 1: THREADING MANUAL DENGAN JAVA EXECUTOR & MAIN HANDLER]
@@ -86,7 +87,7 @@ object SupabaseStorageUtil {
 
                 // Header otentikasi resmi Supabase
                 conn.setRequestProperty("apikey", SUPABASE_ANON_KEY)
-                conn.setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+                if (SUPABASE_ANON_KEY.startsWith("eyJ")) { conn.setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY") }
                 conn.setRequestProperty("Content-Type", "image/jpeg")
                 conn.setRequestProperty("x-upsert", "true")
                 conn.setFixedLengthStreamingMode(imageBytes.size)
@@ -183,7 +184,7 @@ object SupabaseStorageUtil {
                 val url = URL(uploadEndpoint)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
-                conn.setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+                if (SUPABASE_ANON_KEY.startsWith("eyJ")) { conn.setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY") }
                 conn.setRequestProperty("apikey", SUPABASE_ANON_KEY)
                 conn.setRequestProperty("Content-Type", "image/jpeg")
                 conn.doOutput = true

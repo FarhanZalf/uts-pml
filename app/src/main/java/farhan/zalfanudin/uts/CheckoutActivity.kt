@@ -484,6 +484,7 @@ class CheckoutActivity : AppCompatActivity() {
                 val cartItems = cartDbHelper.getAllCartItemsAsync()
                 if (cartItems.isEmpty()) {
                     Toast.makeText(this@CheckoutActivity, "Keranjang belanja kosong", Toast.LENGTH_SHORT).show()
+                    finish()
                     return@launch
                 }
                 submitCheckoutOrder(name, phone, address, cartItems)
@@ -571,10 +572,10 @@ class CheckoutActivity : AppCompatActivity() {
                         // [MAIN THREAD / UI THREAD - DISPATCHERS.MAIN]
                         // Kembali ke thread utama untuk subscribe FCM dan menampilkan Dialog UI
                         withContext(Dispatchers.Main) {
-                            com.google.firebase.messaging.FirebaseMessaging.getInstance()
-                                .subscribeToTopic("order_${createdOrder.orderCode}")
+                            // subscribe topic safely below
+                            subscribeOrderTopicSafe(createdOrder.orderCode)
 
-                            showOrderSuccessDialog(createdOrder.orderCode, name, isServerSynced = true, paymentLabel = paymentLabel, aesKey = createdOrder.aesKey)
+                            if (!isFinishing && !isDestroyed) showOrderSuccessDialog(createdOrder.orderCode, name, isServerSynced = true, paymentLabel = paymentLabel, aesKey = createdOrder.aesKey)
                         }
                     }
                 },
@@ -615,15 +616,16 @@ class CheckoutActivity : AppCompatActivity() {
 
                         // [MAIN THREAD / UI THREAD - DISPATCHERS.MAIN]
                         withContext(Dispatchers.Main) {
-                            com.google.firebase.messaging.FirebaseMessaging.getInstance()
-                                .subscribeToTopic("order_$fallbackCode")
-                            showOrderSuccessDialog(fallbackCode, name, isServerSynced = false, offlineNote = errorMsg, paymentLabel = paymentLabel, aesKey = offlineKey)
+                            // subscribe topic safely below
+                            subscribeOrderTopicSafe(fallbackCode)
+                            if (!isFinishing && !isDestroyed) showOrderSuccessDialog(fallbackCode, name, isServerSynced = false, offlineNote = errorMsg, paymentLabel = paymentLabel, aesKey = offlineKey)
                         }
                     }
                 }
             )
     }
 
+    // Fitur UAS #4 (Firebase Firestore): kirim data pesanan baru ke koleksi order_status secara realtime.
     private fun syncOrderToFirestore(order: farhan.zalfanudin.uts.model.Order) {
         try {
             val firestoreData = hashMapOf(
@@ -680,10 +682,10 @@ class CheckoutActivity : AppCompatActivity() {
             .setMessage(message)
             .setCancelable(false)
             .setPositiveButton("Salin Kunci & Lacak") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("Order AES Key", aesKey)
-                clipboard.setPrimaryClip(clip)
-                Toast.makeText(this, "Kunci AES 16-karakter disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+                copyAesKeyToClipboard(aesKey)
+
+
+
 
                 val trackIntent = Intent(this, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -694,16 +696,31 @@ class CheckoutActivity : AppCompatActivity() {
                 startActivity(trackIntent)
                 finish()
             }
-            .setNeutralButton("Salin Kunci") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("Order AES Key", aesKey)
-                clipboard.setPrimaryClip(clip)
-                Toast.makeText(this, "Kunci AES 16-karakter disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+            .setNeutralButton("Salin Kunci & Tutup") { _, _ ->
+                finish()
+                copyAesKeyToClipboard(aesKey)
+
+
+
             }
             .setNegativeButton("Tutup") { _, _ ->
                 finish()
             }
             .show()
+    }
+
+    private fun copyAesKeyToClipboard(aesKey: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText("Order AES Key", aesKey)
+        clipboard.setPrimaryClip(clip)
+        Toast.makeText(this, "Kunci AES 16-karakter disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun subscribeOrderTopicSafe(orderCode: String) {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                .subscribeToTopic("order_$orderCode")
+        } catch (_: Exception) {}
     }
 
     private fun formatRupiah(amount: Double): String {
