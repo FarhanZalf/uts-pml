@@ -47,6 +47,10 @@ android {
         viewBinding = true
         buildConfig = true
     }
+
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -61,6 +65,9 @@ dependencies {
 
     // OpenStreetMap (OSM) peta lokasi toko & pengantaran
     implementation("org.osmdroid:osmdroid-android:6.1.18")
+
+    // AI Model / TensorFlow Lite untuk prediksi waktu penyiapan & rekomendasi pelengkap keranjang (Poin UAS #13: 5%)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // Pustaka Volley untuk konsumsi HTTP REST API backend Laravel (Poin UTS #19: Volley 1% & #18: MySQL Web Service 2%)
     implementation("com.android.volley:volley:1.2.1")
